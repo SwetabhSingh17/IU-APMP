@@ -2,7 +2,7 @@
 
 ## Overview
 
-This roadmap defines the evolution cycle of the Integral University Academic Project Management Portal (IU-APMP v2.3.2). It tracks delivered capabilities across search engine indexing, A-Z backup/topological restore, multi-sheet Excel reporting, dual-action supervisor conflict resolution, dynamic telemetry, transactional atomicity, and ongoing architectural hardening.
+This roadmap defines the evolution cycle of the Integral University Academic Project Management Portal (IU-APMP v2.3.3). It tracks delivered capabilities across search engine indexing, A-Z backup/topological restore, multi-sheet Excel reporting, dual-action supervisor conflict resolution, dynamic telemetry, transactional atomicity, and ongoing architectural hardening.
 
 ## Completed Milestones
 
@@ -11,13 +11,14 @@ This roadmap defines the evolution cycle of the Integral University Academic Pro
 - **v2.3.0: Dual-Action Supervisor Conflict Resolution & Dynamic Mentorship Telemetry** (Completed 2026-10-11)
 - **v2.3.1: Transactional Conflict Atomicity, Advisory PUGID Serialization & Governance Hardening** (Completed 2026-10-11)
 - **v2.3.2: Excel Faculty EmpID Ordering, Dual-Membership Guard, Mobile Backfill & User Status Live Telemetry** (Completed 2026-10-14)
+- **v2.3.3: End-to-End Bugfix Sweep, Backup Schema Parity, Concurrency Locks & Security Hardening** (Completed 2026-12-08)
 
 ## Future Phases
 
 - [x] **Phase 1: IU-APMP Renaming, A-Z Backup, Topological Restore & Multi-Page Excel Export** - Complete 8-table archive export, safe transactional restore, 8-sheet university Excel reporting, and IU-APMP project rebranding (login page unchanged)
 - [ ] **Phase 2: Security Hardening & Registration Controls** - Enforce server-side registration locks and input sanitization on user submissions
-- [ ] **Phase 3: Live Activity & Audit Trail** - Replace mock activity feeds with persistent departmental audit event streams
-- [ ] **Phase 4: Architecture Modularity & Clean Services** - Decouple route handlers into domain services and clean up dead server instances
+- [x] **Phase 3: Live Activity & Audit Trail** - Replaced mock activity feed with live PostgreSQL-backed event aggregation on the Dashboard
+- [ ] **Phase 4: Architecture Modularity & Clean Services** - Decouple route handlers into domain services (dead HTTP server removed in v2.3.3)
 
 ## Phase Details
 
@@ -69,7 +70,7 @@ Plans:
 **Plans**: 1 plan
 
 Plans:
-- [ ] 03-01: Implement dynamic activity aggregator in `server/routes/stats.ts`
+- [x] 03-01: Implement dynamic activity aggregator in `server/routes/stats.ts`
 
 ### Phase 4: Architecture Modularity & Clean Services
 
@@ -83,7 +84,7 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 04-01: Remove dead HTTP server instance in `server/routes/index.ts`
+- [x] 04-01: Remove dead HTTP server instance in `server/routes/index.ts`
 - [ ] 04-02: Extract topic and group business logic into modular service layers
 
 ## Progress
@@ -95,6 +96,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. IU-APMP Renaming, A-Z Backup, Topological Restore & Multi-Page Excel Export | 4/4 | Complete | 2026-10-07 |
 | 2. Security Hardening & Registration Controls | 0/2 | Not started | - |
-| 3. Live Activity & Audit Trail | 0/1 | Not started | - |
-| 4. Architecture Modularity & Clean Services | 0/2 | Not started | - |
+| 3. Live Activity & Audit Trail | 1/1 | Complete | 2026-12-08 |
+| 4. Architecture Modularity & Clean Services | 1/2 | In progress | - |
 

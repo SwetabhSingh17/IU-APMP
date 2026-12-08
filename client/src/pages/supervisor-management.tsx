@@ -338,7 +338,7 @@ export default function SupervisorManagement() {
   // Mutations
   const updateSupervisorMutation = useMutation({
     mutationFn: async ({ userId, data }: { userId: number; data: EditSupervisorFormValues }) => {
-      const res = await apiRequest("PATCH", `/api/users/${userId}`, data);
+      const res = await apiRequest("PATCH", `/api/admin/users/${userId}`, data);
       return res.json();
     },
     onSuccess: () => {

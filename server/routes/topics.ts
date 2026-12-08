@@ -3,7 +3,7 @@ import { DBStorage } from "../db-storage";
 import { UserRole, insertProjectTopicSchema } from "@shared/schema";
 import { notifyUser } from "../websocket";
 import { requireRole } from "../auth";
-import { isAuthenticatedRequest } from "./utils";
+import { isAuthenticatedRequest, parsePositiveIntParam } from "./utils";
 import { z } from "zod";
 
 export function registerTopicRoutes(router: Router, storage: DBStorage) {
@@ -142,7 +142,10 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const topicId = parseInt(req.params.id);
+            const topicId = parsePositiveIntParam(req.params.id);
+            if (!topicId) {
+                return res.status(400).json({ message: "Invalid topic ID" });
+            }
             const { action, feedback } = req.body; // action: 'endorse' | 'reject'
 
             if (!['endorse', 'reject'].includes(action)) {
@@ -212,10 +215,10 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
     });
 
     // Get specific topic details with course isolation validation for students
-    router.get("/api/topics/:id", async (req: Request, res: Response, next) => {
-        const topicId = parseInt(req.params.id);
-        if (isNaN(topicId)) {
-            return next();
+    router.get("/api/topics/:id", async (req: Request, res: Response) => {
+        const topicId = parsePositiveIntParam(req.params.id);
+        if (!topicId) {
+            return res.status(400).json({ message: "Invalid topic ID" });
         }
 
         try {
@@ -319,7 +322,7 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
             console.log("Received topic data:", req.body);
 
             // Validate required fields
-            const { title, description, technology, projectType, course } = req.body;
+            const { title, description, technology, projectType, course, estimatedComplexity } = req.body;
 
             if (!title || !technology || !projectType || !course) {
                 return res.status(400).json({
@@ -340,6 +343,7 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
                 technology,
                 projectType,
                 course,
+                estimatedComplexity: estimatedComplexity || "Medium",
                 submittedById: req.user.id,
             };
 
@@ -433,7 +437,10 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const topicId = parseInt(req.params.id);
+            const topicId = parsePositiveIntParam(req.params.id);
+            if (!topicId) {
+                return res.status(400).json({ message: "Invalid topic ID" });
+            }
             const existingTopic = await storage.getProjectTopic(topicId);
 
             if (!existingTopic) {
@@ -474,7 +481,10 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
     // Approve topic
     router.post("/api/topics/:id/approve", requireRole([UserRole.COORDINATOR, UserRole.ADMIN]), async (req: Request, res: Response) => {
         try {
-            const topicId = parseInt(req.params.id);
+            const topicId = parsePositiveIntParam(req.params.id);
+            if (!topicId) {
+                return res.status(400).json({ message: "Invalid topic ID" });
+            }
             const { feedback } = req.body;
 
             const topic = await storage.approveProjectTopic(topicId, feedback);
@@ -482,24 +492,34 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
                 return res.status(404).json({ message: "Topic not found" });
             }
 
-            // Auto-assign project for MCA students
+            // Auto-assign project for MCA student team members
             if (topic.course === 'MCA') {
                 const submitter = await storage.getUser(topic.submittedById);
                 // If it was submitted by a student, it means they suggested it for their team
                 if (submitter && submitter.role === UserRole.STUDENT) {
                     try {
-                        await storage.createStudentProject({
-                            studentId: submitter.id,
-                            topicId: topic.id
-                        });
-                        
-                        notifyUser(submitter.id, {
-                            title: "Topic Finalized",
-                            message: `Your topic "${topic.title}" has been approved and your project is now active.`
-                        } as any);
+                        const membership = await storage.getUserGroupMembership(submitter.id);
+                        const teamMembers = membership?.status === "accepted"
+                            ? await storage.getAcceptedGroupMembers(membership.group.id)
+                            : [submitter];
+                        const targetMembers = teamMembers.length > 0 ? teamMembers : [submitter];
+
+                        for (const member of targetMembers) {
+                            const existingProjects = await storage.getStudentProjects(member.id);
+                            if (existingProjects.length === 0) {
+                                await storage.createStudentProject({
+                                    studentId: member.id,
+                                    topicId: topic.id
+                                });
+                            }
+                            notifyUser(member.id, {
+                                title: "Topic Finalized",
+                                message: `Your team topic "${topic.title}" has been approved and your project is now active.`
+                            } as any);
+                        }
                     } catch (err) {
                         console.error("Failed to auto-assign project for MCA team:", err);
-                        // Even if auto-assign fails (e.g. duplicate project), topic is still approved
+                        // Even if auto-assign fails, topic is still approved
                     }
                 }
             }
@@ -514,7 +534,10 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
     // Reject topic
     router.post("/api/topics/:id/reject", requireRole([UserRole.COORDINATOR, UserRole.ADMIN]), async (req: Request, res: Response) => {
         try {
-            const topicId = parseInt(req.params.id);
+            const topicId = parsePositiveIntParam(req.params.id);
+            if (!topicId) {
+                return res.status(400).json({ message: "Invalid topic ID" });
+            }
             const { feedback } = req.body;
 
             const topic = await storage.rejectProjectTopic(topicId, feedback);
@@ -531,7 +554,10 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
     // Mark topic as pending (revert approval)
     router.post("/api/topics/:id/mark-pending", requireRole([UserRole.COORDINATOR, UserRole.ADMIN]), async (req: Request, res: Response) => {
         try {
-            const topicId = parseInt(req.params.id);
+            const topicId = parsePositiveIntParam(req.params.id);
+            if (!topicId) {
+                return res.status(400).json({ message: "Invalid topic ID" });
+            }
             const topic = await storage.updateProjectTopicStatus(topicId, "pending");
             if (!topic) {
                 return res.status(404).json({ message: "Topic not found" });
@@ -549,7 +575,10 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const topicId = parseInt(req.params.id);
+            const topicId = parsePositiveIntParam(req.params.id);
+            if (!topicId) {
+                return res.status(400).json({ message: "Invalid topic ID" });
+            }
             const topic = await storage.getProjectTopic(topicId);
             if (!topic) {
                 return res.status(404).json({ message: "Topic not found" });

@@ -2,6 +2,15 @@ import { Router, Request, Response } from "express";
 import { DBStorage } from "../db-storage";
 import { UserRole } from "@shared/schema";
 import { isAuthenticatedRequest } from "./utils";
+import { z } from "zod";
+
+const updateProfileSchema = z.object({
+    firstName: z.string().trim().min(1, "First name is required"),
+    lastName: z.string().trim().min(1, "Last name is required"),
+    email: z.string().trim().email("Invalid email address"),
+    prefix: z.string().trim().nullable().optional(),
+    mobile: z.string().trim().nullable().optional(),
+});
 
 export function registerUserRoutes(router: Router, storage: DBStorage) {
     // Get user profile
@@ -25,13 +34,16 @@ export function registerUserRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const { firstName, lastName, email } = req.body;
-            const updatedProfile = await storage.updateUserProfile(req.user.id, {
-                firstName,
-                lastName,
-                email
-            } as any);
-            res.json(updatedProfile);
+            const parsed = updateProfileSchema.safeParse(req.body);
+            if (!parsed.success) {
+                return res.status(400).json({ message: "Invalid profile data", errors: parsed.error.errors });
+            }
+            const updatedProfile = await storage.updateUserProfile(req.user.id, parsed.data as any);
+            if (!updatedProfile) {
+                return res.status(404).json({ message: "User not found" });
+            }
+            const { password, ...userWithoutPassword } = updatedProfile;
+            res.json(userWithoutPassword);
         } catch (error) {
             res.status(500).json({ message: "Failed to update profile" });
         }

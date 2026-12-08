@@ -41,8 +41,9 @@ interface StudentProject {
     };
   };
   progress: number;
-  marks?: number;
-  feedback?: string;
+  marks?: number | null;
+  score?: number | null;
+  feedback?: string | null;
   submittedAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -60,27 +61,22 @@ export default function SupervisorEvaluations() {
   const { courseFilter, getCourseQuery } = useCourseFilter();
 
   // Fetch projects assigned to the supervisor
-  const { data: projects = [], isLoading, refetch } = useQuery<StudentProject[]>({
+  const { data: projects = [], isLoading } = useQuery<StudentProject[]>({
     queryKey: [`/api/projects/supervisor${getCourseQuery() ? `?${getCourseQuery()}` : ''}`],
     enabled: !!user && user.role === UserRole.SUPERVISOR,
     queryFn: async () => {
-      console.log('Fetching supervisor projects for user:', user);
       const response = await apiRequest("GET", `/api/projects/supervisor${getCourseQuery() ? `?${getCourseQuery()}` : ''}`);
       const data = await response.json();
-      console.log('Received supervisor projects:', data);
       return data.data || data;
     }
   });
 
   const evaluateMutation = useMutation({
-    mutationFn: async ({ projectId, marks, feedback }: { projectId: number; marks: number; feedback: string }) => {
-      const response = await apiRequest("POST", `/api/projects/${projectId}/evaluate`, {
-        marks,
+    mutationFn: async ({ projectId, score, feedback }: { projectId: number; score: number; feedback: string }) => {
+      const response = await apiRequest("POST", `/api/projects/${projectId}/assess`, {
+        score,
         feedback
       });
-      if (!response.ok) {
-        throw new Error("Failed to evaluate project");
-      }
       return response.json();
     },
     onSuccess: () => {
@@ -92,7 +88,12 @@ export default function SupervisorEvaluations() {
       setSelectedProject(null);
       setMarks("");
       setFeedback("");
-      queryClient.invalidateQueries({ queryKey: ["/api/projects/supervisor"] });
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === "string" && key.startsWith("/api/projects/supervisor");
+        },
+      });
     },
     onError: (error: Error) => {
       toast({
@@ -105,13 +106,14 @@ export default function SupervisorEvaluations() {
 
   const handleEvaluate = (project: StudentProject) => {
     setSelectedProject(project);
-    setMarks(project.marks?.toString() || "");
+    const existingScore = project.score ?? project.marks;
+    setMarks(existingScore !== undefined && existingScore !== null ? existingScore.toString() : "");
     setFeedback(project.feedback || "");
     setIsEvaluationModalOpen(true);
   };
 
   const handleSubmitEvaluation = () => {
-    if (!selectedProject || !marks) return;
+    if (!selectedProject || marks.trim() === "") return;
 
     const marksNumber = parseFloat(marks);
     if (isNaN(marksNumber) || marksNumber < 0 || marksNumber > 100) {
@@ -125,7 +127,7 @@ export default function SupervisorEvaluations() {
 
     evaluateMutation.mutate({
       projectId: selectedProject.id,
-      marks: marksNumber,
+      score: Math.round(marksNumber),
       feedback: feedback
     });
   };
@@ -249,8 +251,8 @@ export default function SupervisorEvaluations() {
                           <span className="text-sm text-muted-foreground">{project.progress}%</span>
                         </TableCell>
                         <TableCell>
-                          {project.marks !== undefined ? (
-                            <span className="font-medium">{project.marks}/100</span>
+                          {(project.score ?? project.marks) !== undefined && (project.score ?? project.marks) !== null ? (
+                            <span className="font-medium">{project.score ?? project.marks}/100</span>
                           ) : (
                             <span className="text-muted-foreground">Not evaluated</span>
                           )}

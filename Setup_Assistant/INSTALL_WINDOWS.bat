@@ -7,7 +7,7 @@ REM ============================================================================
 
 echo.
 echo ========================================
-echo   IU-APMP Setup (v2.3.2)
+echo   IU-APMP Setup (v2.3.3)
 echo   Integral University Academic Project Management Portal
 echo   By - Swetabh Singh
 echo ========================================

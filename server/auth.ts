@@ -10,15 +10,36 @@ import { User as SelectUser, UserRole } from "@shared/schema";
 
 /**
  * Rate limiter for authentication endpoints (login, register).
- * Limits each IP to 1000 requests per 15-minute window.
+ * Limits failed attempts per IP to mitigate brute-force attacks without blocking legitimate users.
  */
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 1000,
-  message: { message: "Too many attempts. Please try again after 15 minutes." },
+  max: 30,
+  skipSuccessfulRequests: true,
+  message: { message: "Too many failed attempts. Please try again after 15 minutes." },
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+let ephemeralDevSecret: string | null = null;
+
+/**
+ * Resolves the Express session HMAC secret.
+ * Production requires an explicit SESSION_SECRET; development generates a per-process secret.
+ */
+export function getSessionSecret(): string {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length > 0) {
+    return process.env.SESSION_SECRET;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("FATAL: SESSION_SECRET environment variable must be configured in production.");
+  }
+  if (!ephemeralDevSecret) {
+    ephemeralDevSecret = randomBytes(32).toString("hex");
+    console.warn("[security] SESSION_SECRET not set; using ephemeral development secret.");
+  }
+  return ephemeralDevSecret;
+}
 
 declare global {
   namespace Express {
@@ -81,7 +102,7 @@ export const requireRole = (roles: UserRole[]) => {
 
 export function setupAuth(app: Express, storage: DBStorage) {
   const sessionSettings: session.SessionOptions = {
-    secret: process.env.SESSION_SECRET || "integral-university-project-portal-secret",
+    secret: getSessionSecret(),
     resave: false,
     saveUninitialized: false,
     store: storage.sessionStore,

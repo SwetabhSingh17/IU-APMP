@@ -1,7 +1,7 @@
 # Requirements: IU-APMP (Integral University Academic Project Management Portal)
 
 **Defined:** 2026-10-06
-**Version:** v2.3.2
+**Version:** v2.3.3
 **Core Value:** Streamline and govern the academic project lifecycle with strict course isolation (BCA vs MCA), balanced faculty mentorship workload limits, and transparent real-time status reflection across all departmental stakeholders.
 
 ## Completed Requirements (Archived in v2.1.0)
@@ -39,13 +39,13 @@ See [milestones/v2.1.0-REQUIREMENTS.md](milestones/v2.1.0-REQUIREMENTS.md) for f
 
 ### System Observability & Activity
 
-- [ ] **AUDIT-01**: Dynamic audit event logging replaces static mock list in `GET /api/activities`
-- [ ] **AUDIT-02**: Dashboard displays real department events (topic approvals, team allotments, password resets)
+- [x] **AUDIT-01**: Dynamic audit event logging replaces static mock list in `GET /api/activities`
+- [x] **AUDIT-02**: Dashboard displays real department events (topic approvals, team allotments, password resets)
 
 ### Architecture & Modularity
 
 - [ ] **ARCH-01**: Route handlers delegate business logic to decoupled service modules
-- [ ] **ARCH-02**: Remove redundant HTTP server instantiation in `server/routes/index.ts`
+- [x] **ARCH-02**: Remove redundant HTTP server instantiation in `server/routes/index.ts`
 
 ## Deferred Requirements
 
@@ -79,15 +79,15 @@ Explicitly excluded. Documented to prevent scope creep.
 | UI-02 | Archived v2.1.0 | Complete |
 | UI-03 | Archived v2.1.0 | Complete |
 | UI-04 | Archived v2.1.0 | Complete |
-| BACKUP-01 | Phase 1 | Pending |
-| BACKUP-02 | Phase 1 | Pending |
-| BACKUP-03 | Phase 1 | Pending |
+| BACKUP-01 | Phase 1 | Complete |
+| BACKUP-02 | Phase 1 | Complete |
+| BACKUP-03 | Phase 1 | Complete |
 | SEC-01 | Phase 2 | Pending |
 | SEC-02 | Phase 2 | Pending |
-| AUDIT-01 | Phase 3 | Pending |
-| AUDIT-02 | Phase 3 | Pending |
+| AUDIT-01 | Phase 3 | Complete |
+| AUDIT-02 | Phase 3 | Complete |
 | ARCH-01 | Phase 4 | Pending |
-| ARCH-02 | Phase 4 | Pending |
+| ARCH-02 | Phase 4 | Complete |
 
 **Coverage:**
 - Active v2.2.0 requirements: 9 total

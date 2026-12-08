@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -22,23 +22,21 @@ import { Link } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2, UserPlus, Users, Info, Check, X, FileText } from "lucide-react";
 
-// Create group form schema
-const createGroupSchema = z.object({
-  name: z.string().min(3, "Group name must be at least 3 characters"),
-  description: z.string().min(10, "Description must be at least 10 characters"),
-  supervisorId: z.number().optional(),
-  enrollmentNumbers: z.array(z.string().min(1, "Enrollment number is required"))
-    .min(2, "You need at least 2 other students to form a group")
-    .max(4, "Maximum 4 other students can be added"),
-});
+const createCreateGroupSchema = (course?: string | null) => {
+  const isMCA = course === "MCA";
+  return z.object({
+    name: z.string().min(3, "Group name must be at least 3 characters"),
+    description: z.string().min(10, "Description must be at least 10 characters"),
+    supervisorId: z.number().optional(),
+    enrollmentNumbers: isMCA
+      ? z.array(z.string().min(1, "Enrollment number is required")).max(1, "MCA teams can have at most 1 additional member (2 total)")
+      : z.array(z.string().min(1, "Enrollment number is required"))
+          .min(1, "BCA teams require at least 1 other student (2 members minimum)")
+          .max(4, "Maximum 4 other students can be added (5 members maximum)"),
+  });
+};
 
-// Join group form schema
-const joinGroupSchema = z.object({
-  groupId: z.number(),
-});
-
-type CreateGroupFormValues = z.infer<typeof createGroupSchema>;
-type JoinGroupFormValues = z.infer<typeof joinGroupSchema>;
+type CreateGroupFormValues = z.infer<ReturnType<typeof createCreateGroupSchema>>;
 
 export default function StudentGroups() {
   const { user } = useAuth();
@@ -87,7 +85,14 @@ export default function StudentGroups() {
   });
   const currentProject = myProjects[0];
 
-  // Fetch all available groups
+  const isCoordinatorOrAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.COORDINATOR;
+  const isMCA = (user as any)?.course === "MCA";
+  const createGroupSchema = useMemo(
+    () => createCreateGroupSchema((user as any)?.course),
+    [(user as any)?.course]
+  );
+
+  // Fetch all available groups (Coordinator/Admin only; backend restricts /api/student-groups)
   const { data: availableGroups, isLoading: isLoadingGroups } = useQuery({
     queryKey: ["/api/student-groups"],
     queryFn: async () => {
@@ -95,7 +100,7 @@ export default function StudentGroups() {
       if (!res.ok) throw new Error("Failed to fetch groups");
       return res.json();
     },
-    enabled: !!user && !userGroup,
+    enabled: !!user && !userGroup && isCoordinatorOrAdmin,
   });
 
   // Create group mutation
@@ -178,11 +183,16 @@ export default function StudentGroups() {
     },
   });
 
+  const handleEnrollmentChange = (nextEnrollments: string[]) => {
+    setEnrollmentNumbers(nextEnrollments);
+    createGroupForm.setValue("enrollmentNumbers", nextEnrollments, { shouldValidate: true });
+  };
+
   const onCreateGroupSubmit = (data: CreateGroupFormValues) => {
     const payload: any = {
       name: data.name,
       description: data.description,
-      enrollmentNumbers: [...enrollmentNumbers, user?.enrollmentNumber || ""],
+      enrollmentNumbers: data.enrollmentNumbers,
     };
     if (data.supervisorId && data.supervisorId > 0) {
       payload.supervisorId = data.supervisorId;
@@ -295,7 +305,8 @@ export default function StudentGroups() {
         <div className="flex justify-between items-center mb-6">
           <h1 className="text-3xl font-bold">Project Teams</h1>
 
-          {/* Info Dialog for Available Project Teams */}
+          {/* Info Dialog for Available Project Teams (Admin/Coordinator only) */}
+          {isCoordinatorOrAdmin && (
           <Dialog open={openInfoDialog} onOpenChange={setOpenInfoDialog}>
             <DialogTrigger asChild>
               <Button
@@ -400,6 +411,7 @@ export default function StudentGroups() {
               </div>
             </DialogContent>
           </Dialog>
+          )}
         </div>
 
         {userGroup ? (
@@ -603,8 +615,10 @@ export default function StudentGroups() {
               <CardHeader>
                 <CardTitle>Create New Project Team</CardTitle>
                 <CardDescription>
-                  Create a new project team with a minimum of 3 and maximum of 5 members.
-                  A supervisor will be assigned to guide your project.
+                  {isMCA
+                    ? "Create a new MCA project team with 1 or 2 members total."
+                    : "Create a new BCA project team with a minimum of 2 and maximum of 5 members."}
+                  {" "}A supervisor will be assigned once your project topic is selected.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -670,15 +684,24 @@ export default function StudentGroups() {
                       )}
                     />
 
-                    <div className="space-y-4">
-                      <FormLabel>Add Team Members</FormLabel>
-                      <StudentSelect
-                        selectedEnrollments={enrollmentNumbers}
-                        onChange={setEnrollmentNumbers}
-                        courseFilter={user?.course || undefined}
-                        maxSelections={user?.course === "BCA" ? 4 : (user?.course === "MCA" ? 1 : 4)}
-                      />
-                    </div>
+                    <FormField
+                      control={createGroupForm.control}
+                      name="enrollmentNumbers"
+                      render={() => (
+                        <FormItem className="space-y-2">
+                          <FormLabel>
+                            Add Team Members {isMCA ? "(Optional, up to 1 teammate)" : "(1 to 4 teammates)"}
+                          </FormLabel>
+                          <StudentSelect
+                            selectedEnrollments={enrollmentNumbers}
+                            onChange={handleEnrollmentChange}
+                            courseFilter={user?.course || undefined}
+                            maxSelections={isMCA ? 1 : 4}
+                          />
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
                     <Button type="submit" className="w-full">
                       Create Project Team

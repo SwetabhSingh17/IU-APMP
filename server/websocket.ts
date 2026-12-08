@@ -4,6 +4,7 @@ import type { IncomingMessage } from "http";
 import type { Notification } from "@shared/schema";
 import { log } from "./vite";
 import type { DBStorage } from "./db-storage";
+import { getSessionSecret } from "./auth";
 import crypto from "crypto";
 
 // Map to store connected clients by user ID
@@ -64,7 +65,7 @@ function resolveUserIdFromSession(req: IncomingMessage, storage: DBStorage): Pro
     const signed = extractSessionCookie(req);
     if (!signed) return resolve(null);
 
-    const secret = process.env.SESSION_SECRET || "integral-university-project-portal-secret";
+    const secret = getSessionSecret();
     const sid = unsignSessionId(signed, secret);
     if (!sid) return resolve(null);
 

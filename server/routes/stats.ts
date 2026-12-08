@@ -26,7 +26,7 @@ export function registerStatsRoutes(router: Router, storage: DBStorage) {
                 users = users.filter(u => u.role !== UserRole.STUDENT || (u as any).course === courseFilter);
             }
 
-            const departmentStats = await storage.getDepartmentStats(); // This could also be filtered, but keeping it simple for now
+            const departmentStats = await storage.getDepartmentStats(courseFilter);
 
             const totalStudents = users.filter(u => u.role === UserRole.STUDENT).length;
             const totalProjects = projects.length;
@@ -61,47 +61,27 @@ export function registerStatsRoutes(router: Router, storage: DBStorage) {
     // Department statistics
     router.get("/api/departments/stats", requireRole([UserRole.COORDINATOR, UserRole.ADMIN]), async (req: Request, res: Response) => {
         try {
-            const stats = await storage.getDepartmentStats();
+            const courseFilter = req.query.course as string | undefined;
+            const stats = await storage.getDepartmentStats(courseFilter);
             res.json(stats);
         } catch (error) {
             res.status(500).json({ message: "Failed to fetch department statistics" });
         }
     });
 
-    // Get recent activities
-    router.get("/api/activities", (req: Request, res: Response) => {
+    // Get live recent activities
+    router.get("/api/activities", async (req: Request, res: Response) => {
         if (!isAuthenticatedRequest(req)) {
             return res.status(401).json({ message: "Unauthorized" });
         }
 
-        // Mock activities for now
-        const activities = [
-            {
-                id: 1,
-                type: "topic_submitted",
-                message: "Dr. Raj Kumar submitted a new project topic",
-                timestamp: "Today, 10:45 AM"
-            },
-            {
-                id: 2,
-                type: "topic_selected",
-                message: "Student Aarav Singh selected a project topic",
-                timestamp: "Today, 9:30 AM"
-            },
-            {
-                id: 3,
-                type: "deadline",
-                message: "Deadline reminder: Topic submission closes tomorrow",
-                timestamp: "Yesterday, 3:15 PM"
-            },
-            {
-                id: 4,
-                type: "warning",
-                message: "15 students still have not selected a topic",
-                timestamp: "Yesterday, 2:00 PM"
-            }
-        ];
-
-        res.json(activities);
+        try {
+            const courseFilter = req.query.course as string | undefined;
+            const activities = await storage.getRecentActivities(courseFilter);
+            res.json(activities);
+        } catch (error) {
+            console.error("Error fetching recent activities:", error);
+            res.status(500).json({ message: "Failed to fetch recent activities" });
+        }
     });
 }

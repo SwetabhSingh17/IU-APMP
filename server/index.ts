@@ -35,9 +35,9 @@ app.use(helmet({
   hsts: process.env.ENABLE_HSTS === "true",
 }));
 
-// Configure middleware for standard application/json and form-url parsing
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+// Configure middleware for application/json and form-url parsing with explicit size bounds
+app.use(express.json({ limit: "25mb" }));
+app.use(express.urlencoded({ extended: false, limit: "2mb" }));
 
 /**
  * Diagnostics & Logging Middleware
@@ -59,8 +59,8 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        logLine += `\nResponse: ${JSON.stringify(capturedJsonResponse, null, 2)}`;
+      if (res.statusCode >= 400 && capturedJsonResponse?.message) {
+        logLine += ` — ${String(capturedJsonResponse.message).slice(0, 200)}`;
       }
       log(logLine);
     }

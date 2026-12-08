@@ -2,7 +2,7 @@ import { Router, Request, Response } from "express";
 import { DBStorage } from "../db-storage";
 import { UserRole, IOnboardingProgress } from "@shared/schema";
 import { requireRole, comparePasswords, hashPassword } from "../auth";
-import { isAuthenticatedRequest } from "./utils";
+import { isAuthenticatedRequest, parsePositiveIntParam } from "./utils";
 import multer from "multer";
 import { generateDemoFormatExcel, parseStudentOnboardingExcel } from "../services/onboarding-parser";
 import { generateSupervisorDemoFormatExcel, parseSupervisorOnboardingFile } from "../services/supervisor-onboarding-parser";
@@ -464,7 +464,10 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
     // Update existing user (password change, profile details, course)
     router.patch("/api/admin/users/:id", requireRole([UserRole.ADMIN, UserRole.COORDINATOR]), async (req: Request, res: Response, next: any) => {
         try {
-            const userId = parseInt(req.params.id);
+            const userId = parsePositiveIntParam(req.params.id);
+            if (!userId) {
+                return res.status(400).json({ message: "Invalid user ID", code: "INVALID_USER_ID" });
+            }
             const { confirmPassword, id, ...updateData } = req.body;
             const callerRole = (req.user as any)?.role;
 
@@ -592,7 +595,10 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
     // Delete user (Admin and Coordinator accessible with safeguards)
     router.delete("/api/admin/users/:id", requireRole([UserRole.ADMIN, UserRole.COORDINATOR]), async (req: Request, res: Response, next: any) => {
         try {
-            const userId = parseInt(req.params.id);
+            const userId = parsePositiveIntParam(req.params.id);
+            if (!userId) {
+                return res.status(400).json({ message: "Invalid user ID", code: "INVALID_USER_ID" });
+            }
             const callerRole = (req.user as any)?.role;
 
             const existingUser = await storage.getUser(userId);
@@ -624,7 +630,10 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
     // Reset user password to default credential (Enrollment No for Students, EmpID for Supervisors)
     router.post("/api/admin/users/:id/reset-password", requireRole([UserRole.ADMIN, UserRole.COORDINATOR]), async (req: Request, res: Response, next: any) => {
         try {
-            const userId = parseInt(req.params.id);
+            const userId = parsePositiveIntParam(req.params.id);
+            if (!userId) {
+                return res.status(400).json({ message: "Invalid user ID", code: "INVALID_USER_ID" });
+            }
             const callerRole = (req.user as any)?.role;
 
             const targetUser = await storage.getUser(userId);

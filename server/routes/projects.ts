@@ -2,7 +2,7 @@ import { Router, Request, Response } from "express";
 import { DBStorage } from "../db-storage";
 import { UserRole, insertProjectAssessmentSchema } from "@shared/schema";
 import { requireRole } from "../auth";
-import { isAuthenticatedRequest } from "./utils";
+import { isAuthenticatedRequest, parsePositiveIntParam } from "./utils";
 import { z } from "zod";
 
 export function registerProjectRoutes(router: Router, storage: DBStorage) {
@@ -27,98 +27,21 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const { topicId } = req.body;
-            const user = req.user!;
+            const parsedTopicId = parsePositiveIntParam(
+                req.body?.topicId !== undefined && req.body?.topicId !== null ? String(req.body.topicId) : undefined
+            );
 
-            if (!topicId) {
-                return res.status(400).json({ message: "Topic ID is required" });
+            if (!parsedTopicId) {
+                return res.status(400).json({ message: "Valid Topic ID is required" });
             }
 
-            // Check if user is in a group
-            const userGroup = await storage.getUserGroup(user.id);
-
-            // Check if topic exists and is approved
-            const topic = await storage.getProjectTopic(topicId);
-            if (!topic) {
-                return res.status(404).json({ message: "Topic not found" });
-            }
-            if (topic.status !== 'approved') {
-                return res.status(400).json({ message: "Selected topic is not approved" });
-            }
-
-            // Cross-course validation
-            const studentCourse = (user as any).course;
-            const topicCourse = (topic as any).course;
-            if (studentCourse && topicCourse && studentCourse !== topicCourse) {
-                return res.status(400).json({ message: `You are in ${studentCourse} but the selected topic is for ${topicCourse}. You cannot select this topic.` });
-            }
-
-            // Check if topic is already allotted
-            const isAllotted = await storage.isTopicAllotted(topicId);
-            if (isAllotted) {
-                return res.status(400).json({ message: "This topic has already been selected by another student/group" });
-            }
-
-            if (userGroup) {
-                // Get all ACCEPTED members
-                const groupMembers = await storage.getAcceptedGroupMembers(userGroup.id);
-
-                // Verify the requesting user is an accepted member of the group
-                const isAccepted = groupMembers.some(member => member.id === user.id);
-                if (!isAccepted) {
-                    return res.status(403).json({ message: "You must be an accepted member of the project team to select a project topic." });
-                }
-
-                // If the group was created by a student who is a member of this team, only that creator can select.
-                // If the group was auto-provisioned or created by an administrator/coordinator (createdById not in the student group),
-                // any accepted member of the team is authorized to select the topic for the team.
-                const creatorIsStudentMember = groupMembers.some(member => member.id === (userGroup as any).createdById);
-                if (creatorIsStudentMember && (userGroup as any).createdById !== user.id) {
-                    return res.status(403).json({ message: "Only the group creator can select a project topic." });
-                }
-
-                // Check if ANY member already has a project
-                for (const member of groupMembers) {
-                    const existingProjects = await storage.getStudentProjects(member.id);
-                    if (existingProjects.length > 0) {
-                        return res.status(400).json({ message: `Group member ${member.firstName} ${member.lastName} already has a project assigned.` });
-                    }
-                }
-
-                // Bulk Create Projects
-                const projects = await Promise.all(groupMembers.map(member =>
-                    storage.createStudentProject({
-                        studentId: member.id,
-                        topicId
-                    })
-                ));
-
-                // Automatically update the group's supervisor to the topic's proposer
-                if (topic && topic.submittedById) {
-                    await storage.updateStudentGroupSupervisor(userGroup.id, topic.submittedById);
-                }
-
-                // Return the first project (as they are all the same topic)
-                return res.status(201).json(projects[0]);
-
-            } else {
-                // Individual assignment fallback
-                const existingProjects = await storage.getStudentProjects(user.id);
-                if (existingProjects.length > 0) {
-                    return res.status(400).json({ message: "You already have a project" });
-                }
-
-                const project = await storage.createStudentProject({
-                    studentId: user.id,
-                    topicId
-                });
-
-                return res.status(201).json(project);
-            }
-        } catch (error) {
+            const project = await storage.selectProjectTopic(req.user.id, parsedTopicId);
+            return res.status(201).json(project);
+        } catch (error: any) {
             console.error("Error creating project:", error);
+            const statusCode = typeof error?.status === "number" ? error.status : 500;
             const errorMessage = error instanceof Error ? error.message : "Failed to select topic";
-            res.status(500).json({ message: errorMessage });
+            res.status(statusCode).json({ message: errorMessage });
         }
     });
 
@@ -161,7 +84,6 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
         try {
             const course = req.query.course as string | undefined;
             const allProjects = await storage.getAllProjects(course);
-            console.log('All projects:', allProjects);
 
             const supervisorProjects = allProjects.filter(project => {
                 if (project.supervisor?.id) {
@@ -185,7 +107,10 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const projectId = parseInt(req.params.id);
+            const projectId = parsePositiveIntParam(req.params.id);
+            if (!projectId) {
+                return res.status(400).json({ message: "Invalid project ID" });
+            }
 
             // Validate input data
             const validatedData = insertProjectAssessmentSchema.parse({
@@ -198,6 +123,13 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
             const project = await storage.getStudentProject(projectId);
             if (!project) {
                 return res.status(404).json({ message: "Project not found" });
+            }
+
+            if (req.user.role === UserRole.SUPERVISOR) {
+                const isAssigned = await storage.isSupervisorForProject(req.user.id, project);
+                if (!isAssigned) {
+                    return res.status(403).json({ message: "You are not authorized to assess this project" });
+                }
             }
 
             // Check if assessment already exists
@@ -228,7 +160,10 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const projectId = parseInt(req.params.id);
+            const projectId = parsePositiveIntParam(req.params.id);
+            if (!projectId) {
+                return res.status(400).json({ message: "Invalid project ID" });
+            }
 
             // Check if project exists
             const project = await storage.getStudentProject(projectId);
@@ -236,15 +171,15 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
                 return res.status(404).json({ message: "Project not found" });
             }
 
-            // Fetch topic to check submittedBy
-            const topic = await storage.getProjectTopic(project.topicId);
-
             // Check if user is authorized to view assessments
-            const isAuthorized =
+            let isAuthorized =
                 req.user.role === UserRole.ADMIN ||
                 req.user.role === UserRole.COORDINATOR ||
-                (req.user.role === UserRole.SUPERVISOR && topic && req.user.id === topic.submittedById) ||
                 (req.user.role === UserRole.STUDENT && req.user.id === project.studentId);
+
+            if (!isAuthorized && req.user.role === UserRole.SUPERVISOR) {
+                isAuthorized = await storage.isSupervisorForProject(req.user.id, project);
+            }
 
             if (!isAuthorized) {
                 return res.status(403).json({ message: "You are not authorized to view these assessments" });
@@ -287,7 +222,10 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
     // Generate a detailed project report for a specific project
     router.get("/api/reports/projects/:id", requireRole([UserRole.COORDINATOR, UserRole.ADMIN, UserRole.SUPERVISOR]), async (req: Request, res: Response) => {
         try {
-            const projectId = parseInt(req.params.id);
+            const projectId = parsePositiveIntParam(req.params.id);
+            if (!projectId) {
+                return res.status(400).json({ message: "Invalid project ID" });
+            }
 
             // Get project details
             const project = await storage.getStudentProject(projectId);
@@ -304,8 +242,10 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
                 return res.status(404).json({ message: "Student not found" });
             }
 
-            // Get supervisor details
-            const supervisor = topic ? await storage.getUser(topic.submittedById) : null;
+            // Get supervisor details (group mentor first, then topic proposer)
+            const group = student.groupId ? await storage.getGroup(student.groupId) : undefined;
+            const resolvedSupervisorId = group?.supervisorId || topic?.submittedById;
+            const supervisor = resolvedSupervisorId ? await storage.getUser(resolvedSupervisorId) : null;
 
             // Get milestones
             const milestones = await storage.getProjectMilestones(projectId);
@@ -342,7 +282,10 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
             return res.status(401).json({ error: 'Unauthorized' });
         }
 
-        const projectId = parseInt(req.params.id);
+        const projectId = parsePositiveIntParam(req.params.id);
+        if (!projectId) {
+            return res.status(400).json({ error: 'Invalid project ID' });
+        }
         const { progress } = req.body;
 
         if (typeof progress !== 'number' || progress < 0 || progress > 100) {
@@ -362,16 +305,7 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
             }
 
             if (!isAuthorized && req.user.role === UserRole.SUPERVISOR) {
-                const topic = await storage.getProjectTopic(project.topicId);
-                isAuthorized = !!topic && topic.submittedById === req.user.id;
-                if (!isAuthorized) {
-                    // Also allow the supervisor currently assigned to the student's group
-                    const student = await storage.getUser(project.studentId);
-                    if (student?.groupId) {
-                        const group = await storage.getGroup(student.groupId);
-                        isAuthorized = !!group && group.supervisorId === req.user.id;
-                    }
-                }
+                isAuthorized = await storage.isSupervisorForProject(req.user.id, project);
             }
 
             if (!isAuthorized) {

@@ -3,7 +3,7 @@ title IU-APMP Server
 setlocal
 
 echo ==========================================================
-echo    IU-APMP - Academic Project Management Portal (v2.3.2)
+echo    IU-APMP - Academic Project Management Portal (v2.3.3)
 echo    Integral University - One-Click Production Server
 echo    By Swetabh Singh
 echo ==========================================================

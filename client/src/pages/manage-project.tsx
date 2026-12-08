@@ -811,9 +811,8 @@ export default function ManageProject() {
                     (t: any) =>
                       createSearchDocument(
                         t.title,
-                        t.code,
                         t.topicCode,
-                        t.domain,
+                        t.projectType,
                         t.technology,
                         t.submittedBy?.prefix,
                         t.submittedBy?.firstName,
@@ -853,7 +852,7 @@ export default function ManageProject() {
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-primary/15 text-primary">
-                              {topic.code || `PRJ-${topic.id}`}
+                              {topic.topicCode || `PRJ-${topic.id}`}
                             </span>
                             {isCurrentTopic && (
                               <Badge variant="outline" className="text-[10px] py-0 h-4 border-amber-500 text-amber-600 dark:text-amber-400">
@@ -874,9 +873,9 @@ export default function ManageProject() {
                           <p className="text-sm font-semibold text-foreground line-clamp-1 leading-snug">
                             {topic.title}
                           </p>
-                          {(topic.domain || topic.technology) && (
+                          {(topic.projectType || topic.technology) && (
                             <p className="text-xs text-muted-foreground line-clamp-1">
-                              {[topic.domain, topic.technology].filter(Boolean).join(" • ")}
+                              {[topic.projectType, topic.technology].filter(Boolean).join(" • ")}
                             </p>
                           )}
                           {topic.submittedBy && (

@@ -26,7 +26,17 @@ export function ManageMembersDialog({ group, open, onOpenChange }: { group: any,
     },
     onSuccess: () => {
       toast({ title: "Members Updated", description: "The team members have been successfully updated." });
-      queryClient.invalidateQueries({ queryKey: ["/api/student-groups/all"] });
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === "string" && (
+            key.startsWith("/api/student-groups") ||
+            key.startsWith("/api/admin/supervisors-summary") ||
+            key.startsWith("/api/users") ||
+            key.startsWith("/api/stats")
+          );
+        },
+      });
       onOpenChange(false);
     },
     onError: (error) => {

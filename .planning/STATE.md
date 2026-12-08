@@ -16,12 +16,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-06)
 
 **Core value:** Streamline and govern the academic project lifecycle with strict course isolation (BCA vs MCA), balanced faculty mentorship workload limits, and transparent real-time status reflection across all departmental stakeholders.
-**Current focus:** Milestone v2.3.2 Complete (Excel Faculty EmpID Ordering, Dual-Membership Guard, Mobile Backfill & User Status Live Telemetry)
+**Current focus:** Milestone v2.3.3 Complete (Bugfix Sweep, Backup Schema Parity, Concurrency Locks & Security Hardening)
 
 ## Current Position
 
-Milestone: v2.3.2 (Active Release)
-Last activity: 2026-10-14 — Completed v2.3.2 Features (Faculty EmpID Ordering in Excel, Infinite Conflict Loop Fix, Single-Group Accepted Constraint, 100% Student Mobile Backfill, Live Student Project Status Badges & Supervisor Topics Telemetry)
+Milestone: v2.3.3 (Active Release)
+Last activity: 2026-12-08 — Completed v2.3.3 Bugfix Sweep & Hardening (Evaluation Flow, Topic Modals, Backup `user_notification_preferences` Parity, Live Activity Feed, Advisory Locking, Production `SESSION_SECRET` & Param Validation)
 
 ## Performance Metrics
 
@@ -35,8 +35,8 @@ Last activity: 2026-10-14 — Completed v2.3.2 Features (Faculty EmpID Ordering 
 |-------|-------|-------|----------|
 | 1. IU-APMP Renaming, A-Z Backup, Topological Restore & Multi-Page Excel Export | 4/4 | 100% | Completed |
 | 2. Security Hardening & Registration Controls | 0/2 | - | - |
-| 3. Live Activity & Audit Trail | 0/1 | - | - |
-| 4. Architecture Modularity & Clean Services | 0/2 | - | - |
+| 3. Live Activity & Audit Trail | 1/1 | 100% | Completed |
+| 4. Architecture Modularity & Clean Services | 1/2 | 50% | In Progress |
 | 5. Multi-Word Search & Indexed Search Engine | 2/2 | 100% | Completed |
 | 6. UI/UX & Administrative Enhancements | 2/2 | 100% | Completed |
 

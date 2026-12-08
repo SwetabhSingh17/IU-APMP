@@ -24,6 +24,7 @@ This document outlines suggested architectural, security, and maintenance improv
   - [8. Extended Administrative Capabilities](#8-extended-administrative-capabilities)
   - [9. Frontend Polish](#9-frontend-polish)
 - [✅ Resolved Issues & Release Changelog](#resolved-issues--release-changelog)
+  - [v2.3.3 - Completed](#v233---completed)
   - [v2.3.2 - Completed & Verified](#v232---completed--verified)
   - [v2.3.1 - Completed & Verified](#v231---completed--verified)
   - [v2.3.0 - Completed & Verified](#v230---completed--verified)
@@ -53,102 +54,19 @@ This document outlines suggested architectural, security, and maintenance improv
 
 ### 🟠 High Priority
 
-- [x] **Fix Multi-Word Search with Spaces & Implement Indexed / Index-Behaving Search** (Resolved in v2.1.0)
-  - **Issue Description:** System-wide search functionality is currently broken when a query contains multiple words separated by spaces. The search parameter logic ignores or drops any word after the space (e.g. searching "Machine Learning" only searches "Machine" or fails to evaluate subsequent tokens), resulting in omitted or incorrect results across data grids, card catalogs, and selection dialogs.
-  - **Affected Areas:**
-    - Student Topics catalog search (`client/src/pages/student-topics.tsx`) & Projects page search (`client/src/pages/projects.tsx`)
-    - Manage Project / Project Management search & Assign/Change Topic modals (`client/src/pages/manage-project.tsx`)
-    - Team Management directory search (`client/src/pages/team-management.tsx`)
-    - Supervisor Management search & cohort filtering (`client/src/pages/supervisor-management.tsx`)
-    - User Management search (`client/src/pages/user-management.tsx`)
-    - Track Progress table search (`client/src/pages/track-progress.tsx`)
-    - Change/Select Supervisor dialogs & student selection inputs
-    - Server-side search query parsers and database query filters (`server/db-storage.ts`, `server/routes/*.ts`)
-  - **Proposed Implementation:**
-    - Overhaul the entire search parameter parsing logic on both client and server.
-    - Tokenize search strings on whitespace (handling arbitrary spaces, multi-term queries) and match each token across all relevant searchable fields (Title, PUGID, Description, Tech Stack, Supervisor Name, Student Name, Roll/Enrollment Number, Department).
-    - Implement an indexed or index-like search architecture (e.g. PostgreSQL full-text search using `to_tsvector`/`to_tsquery` with GIN indexes, or efficient normalized multi-field token indexing/caching in storage layer) to ensure search is fast, responsive, and handles multi-word phrases cleanly.
+- *No open high-priority issues currently tracked.*
 
 ---
 
 ### 🟡 Medium Priority
 
-- [x] **Admin & Coordinator Direct Topic Creation with Faculty Assignment (`/topics` / Approve Topics)** (Resolved in v2.1.0)
-  - **Location:** Admin & Coordinator section -> Approve Topics page (`client/src/pages/approve-topics.tsx`, `server/routes/topics.ts`, `server/db-storage.ts`).
-  - **Requirement:** On the Approve Topics page, add an option allowing Administrators and Coordinators to directly create and submit project topics.
-  - **Scope & Functional Details:**
-    - The topic creation parameters must mirror the supervisor topic submission form (Topic Title, Description, Course [BCA/MCA], Category/Domain, Required Technologies/Tech Stack, Complexity Level, Prerequisites, etc.).
-    - Faculty Selection: Instead of authoring as the logged-in user, provide a Faculty/Supervisor selector so the Admin or Coordinator can select any registered faculty member.
-    - Direct Assignment & Auto-Approval: Directly save that project topic as already **Approved** and assign it to the selected faculty supervisor upon creation (bypassing the supervisor submission & approval queue).
-
-- [x] **IU-APMP Project Renaming & Comprehensive A-Z Backup, Restore & Multi-Page Excel System**
-  - **Project Renaming:** Rename the project to **IU-APMP (Integral University Academic Project Management Portal)** across application headers, navigation sidebar, document titles, and package metadata.
-    - *(CRITICAL CONSTRAINT: Do NOT change the Login Page `client/src/pages/auth-page.tsx`. Its existing institutional branding, logos, and layout must remain 100% untouched).*
-  - **Issue Background:** Current `exportData()` in `server/db-storage.ts` only exports 5 tables, completely omitting `project_assessments` (marks/evaluations), `project_milestones`, and `notifications`. In addition, `importData()` attempts to insert `users` prior to `student_groups`, which causes foreign key constraint violations on `users.group_id -> student_groups.id`, resulting in silent drops of student records during restores.
-  - **Core Requirements (3 Key Deliverables):**
-    1. **Complete A-Z Backup & Export (Folder / Archive Export):**
-       - A dedicated "Backup & Export" button that extracts 100% of portal data (A-Z data of the entire portal) without omission:
-         - All 8 database tables: `student_groups`, `users`, `student_group_members`, `project_topics`, `student_projects`, `project_assessments`, `project_milestones`, `notifications`.
-         - Packages data into a downloadable archive / folder structure containing:
-           - Individual JSON files per table (`users.json`, `student_groups.json`, etc.)
-           - Consolidated full-system snapshot `portal_database_dump.json`
-           - Raw PostgreSQL dump / insert script `backup.sql` for emergency terminal recovery
-           - Integrity manifest `manifest.json` (timestamp, portal version `IU-APMP`, schema version, record counts per table, checksum)
-         - Automatically retains a local copy in the server's `database/backups/` directory with timestamped filenames for immediate server-side recovery.
-    2. **High-Fidelity Import & Restore Section (Exact Portal & Database Replication):**
-       - A dedicated Import Section in the UI that accepts uploaded backup files (ZIP archive or consolidated JSON) and restores the portal to an exact replica of the backup.
-       - **Topological Dependency Order Insertion:** Strictly order table restoration to respect all foreign key relationships:
-         `student_groups` → `users` → `student_group_members` → `project_topics` → `student_projects` → `project_assessments` → `project_milestones` → `notifications`.
-       - **PostgreSQL Sequence Synchronization:** Automatically execute `setval(pg_get_serial_sequence(...))` to align sequences past `MAX(id) + 1` across all 8 tables to prevent duplicate key collisions on future insertions.
-       - **Transactional Integrity:** Wrap entire restore operation in an atomic database transaction (`db.transaction`). If any table or record fails, roll back completely to prevent database corruption.
-       - **Session Preservation:** Preserve the active administrator's session so they are not abruptly locked out upon restore completion.
-       - **Automatic Pre-Restore Safety Snapshot:** Automatically generate a safety snapshot of the live database prior to applying any restore, guaranteeing 100% rollback capability.
-       - **Real-Time Streaming Telemetry & Date Type Safety (v2.2.0):**
-         - Live Server-Sent Events (SSE) progress bar with percentage and stage updates.
-         - Monospace live terminal feed with timestamped logs of every restore step.
-         - Resolved Drizzle ORM PostgreSQL driver `value.toISOString is not a function` error by explicitly parsing and converting ISO date strings to native `Date` objects across all 8 tables.
-         - High-visibility in-modal diagnostic error display with automatic rollback guarantee and pre-restore snapshot retention.
-    3. **Multi-Page University Excel Export (Single Workbook with Multiple Sheets):**
-       - A one-click export button that compiles and downloads an official University Excel workbook (`.xlsx`) containing multiple dedicated worksheets:
-         - **Sheet 1: Overview & Summary** — High-level statistics: total students, supervisors, teams, topics proposed/approved/pending, BCA vs MCA breakdown, completion metrics.
-         - **Sheet 2: Student Details** — SNo., TeamID, Enrollment, Student Name, Mobile No., Email Id, Project (Code & Title), Allotment (Supervisor Name, Designation, Mobile, Email). Naturally grouped by Team ID with vertically merged team cohort cells.
-         - **Sheet 3: Faculty Supervisors** — Emp ID, Name (with Prefix), Designation, Department, Email, Mobile, Topics Submitted, Approved Topics, Assigned Teams, Mentorship Load (e.g., 3/5).
-         - **Sheet 4: Project Teams / Groups** — Team ID, Team Name, Course, Size, Leader Name & Enrollment, Complete Member Roster, Assigned Supervisor, Assigned Topic Code & Title.
-         - **Sheet 5: Project Topics Catalog** — Topic Code (PUGID), Title, Description, Course, Project Type, Technology Stack, Complexity, Proposing Supervisor, Approval Status, Allotted Group.
-         - **Sheet 6: Student Projects & Progress** — Project ID, Student Name, Enrollment, Course, Topic Code & Title, Supervisor, Overall Progress %, Status, Allocation Date.
-         - **Sheet 7: Evaluations & Assessments** — Student Name, Enrollment, Course, Topic, Evaluator Supervisor, Score / Marks Obtained, Feedback Comments, Assessment Timestamp.
-         - **Sheet 8: Milestones & Deadlines** — Project Title, Student/Team, Milestone Title, Description, Due Date, Status, Completion Date.
-       - Professional layout: styled header rows, formatted column widths, and institutional metadata banner ("Integral University Academic Project Management Portal - IU-APMP").
-  - **Critical Production Safety & Compatibility Constraints:**
-    - The live PostgreSQL database is already running with live student and faculty records and no external fallback backup.
-    - **Zero Destructive Migrations:** No altering, dropping, or truncating live production tables during normal operations.
-    - **Read-Only Data Extraction:** All export and backup operations must be non-blocking, pure read queries against existing schema.
-    - **Safe Non-Destructive Testing:** Test and verify all backup, restore, and export logic using dedicated mock/isolated test datasets without touching production records.
-    - **Full Backward Compatibility:** Must be 100% compatible with existing frontend pages, active user sessions, and running system state.
-
-- [ ] **Dashboard "Recent Activity" Is Fake** — `server/routes/stats.ts`
-  `GET /api/activities` returns a hardcoded mock list shown to Coordinators/Admins as if it were live department activity.
-  *Fix:* Derive from recent rows (topics approved, teams created, assessments posted) or remove the widget until implemented.
+- *No open medium-priority issues currently tracked.*
 
 ---
 
 ### ⚪ Low Priority
 
-- [x] **Navigation Pane Reorganization & Label Renaming** (Resolved in v2.1.0)
-  - **Location:** Sidebar Navigation Pane (`client/src/components/layout/sidebar.tsx`).
-  - **Requirements:**
-    1. Rename section header **"Main Navigation"** to **"Navigation"**.
-    2. Rename **"Manage Project"** to **"Project Management"** and move it under the **"Management"** section (alongside User Management, Team Management, and Supervisor Management).
-    3. Rename **"Setting"** to **"Account Setting"**.
-
-- [x] **Notification Preferences Stub** — `server/routes/users.ts:41` (Resolved in v2.1.0)
-  `PATCH /api/user/notifications` returns success without persisting anything.
-
-- [x] **Misleading Import Success Message** — `client/src/pages/system-management.tsx` (Resolved in v2.1.0)
-  Toast says "Please log in again" and force-redirects to `/auth`, but imports now preserve the importing admin's session server-side.
-
-- [ ] **Dead Code: Redundant HTTP Server** — `server/routes/index.ts:26`
-  `registerRoutes()` builds its own `http.Server` that `index.ts` discards and recreates. Confusing for maintainers; delete it.
+- *No open low-priority issues currently tracked.*
 
 ---
 
@@ -192,10 +110,10 @@ This document outlines suggested architectural, security, and maintenance improv
 - **Password Policy Enforcement**: Add validation for minimum password length (8+ chars), complexity requirements (uppercase, number, special char), and prevent common passwords.
 
 ### 2. Code Quality and Testing
-- **Automated Testing Suite**: There are currently no unit tests or E2E tests.
-  - `Vitest` for unit testing utility functions, Zod schemas, and React hooks.
-  - `Playwright` or `Cypress` for end-to-end testing of critical workflows (Topic Approval, Group Formation, Login).
-- **Controller Separation**: Business logic currently lives inside route handler callbacks in `server/auth.ts` and `server/routes.ts`. Extract this into dedicated controller files (e.g., `server/controllers/topicController.ts`, `server/controllers/userController.ts`) for better testability and separation of concerns.
+- **Automated Testing Suite**: While `package.json` includes script-based integration/verification checks (`npm test` runs `scripts/verify_*.ts`), there are still no `Vitest` unit tests or browser E2E tests (`Playwright` / `Cypress`):
+  - `Vitest` for unit testing utility functions, Zod schemas, storage logic, and React hooks.
+  - `Playwright` or `Cypress` for end-to-end testing of critical workflows (Topic Approval, Group Formation, Evaluation, Login).
+- **Controller Separation**: Business logic currently lives inside route handler callbacks in `server/auth.ts` and `server/routes/*.ts` (already split from the legacy monolithic `server/routes.ts`). Extract shared domain logic into dedicated service/controller modules for better testability and separation of concerns.
 - **Input Sanitization**: Add server-side sanitization (e.g., `xss` or `DOMPurify` on the server) for user-generated text fields (topic descriptions, feedback, group names) to prevent stored XSS attacks.
 
 ### 3. Frontend Architecture
@@ -232,6 +150,35 @@ This document outlines suggested architectural, security, and maintenance improv
 ---
 
 ## ✅ Resolved Issues & Release Changelog
+
+### v2.3.3 - Completed
+
+- [x] **Supervisor Evaluation Endpoint, Payload, Schema & Authorization Alignment** — **COMPLETED**
+  - **Affected Files:** `client/src/pages/supervisor-evaluations.tsx`, `server/routes/projects.ts`, `server/db-storage.ts`
+  - **Resolution:** Switched supervisor evaluation submission from nonexistent `POST /api/projects/:id/evaluate` (`{ marks, feedback }`) to `POST /api/projects/:id/assess` (`{ score, feedback }`), enriched `DBStorage.getAllProjects()` with latest assessment `score`/`marks`/`feedback`, and enforced shared `DBStorage.isSupervisorForProject()` authorization (covering both topic submitters and reassigned group supervisors) across `assess`, `assessments`, and `progress` endpoints.
+
+- [x] **Supervisor Profile Update Endpoint & Topic Modal Fixes** — **COMPLETED**
+  - **Affected Files:** `client/src/pages/supervisor-management.tsx`, `client/src/pages/projects.tsx`, `client/src/pages/topics.tsx`, `server/routes/topics.ts`
+  - **Resolution:** Fixed `updateSupervisorMutation` to target `PATCH /api/admin/users/${userId}`. Updated the `/projects` topic submission modal schema and fields to include required `course`, `projectType`, and string `estimatedComplexity` (`Easy` | `Medium` | `Hard`), wired form submissions on both `/projects` and `/topics` through `form.handleSubmit(...)`, and persisted `estimatedComplexity` in `POST /api/topics`.
+
+- [x] **Backup Restore Schema Parity & `user_notification_preferences` Coverage** — **COMPLETED**
+  - **Affected Files:** `server/db-storage.ts`, `shared/schema.ts`
+  - **Resolution:** Aligned `importData()` row mappers for `project_assessments` (`score`), `project_milestones` (`status`, non-null `description`), and `notifications` with `shared/schema.ts`, and included `user_notification_preferences` across `exportData()`, `generateSqlDump()`, `createFullBackupPackage()`, `parseBackupPayload()`, `importData()`, `syncSequences()`, and `resetDatabase()`.
+
+- [x] **Dashboard Live Metrics, Course-Filtered Department Stats & Real Activity Feed** — **COMPLETED**
+  - **Affected Files:** `client/src/pages/dashboard.tsx`, `server/routes/stats.ts`, `server/db-storage.ts`
+  - **Resolution:** Fixed `stats?.avgProgress` → `stats?.averageProgress` in Dashboard KPIs, replaced hardcoded mock entries in `GET /api/activities` with database-backed `DBStorage.getRecentActivities()` events rendered in Dashboard's `Recent Activity` card, and updated `DBStorage.getDepartmentStats(course?)` to filter by course and aggregate actual user departments.
+
+- [x] **Student Group Validation, MCA Topic Approvals, Concurrency Locking & Report Consistency** — **COMPLETED**
+  - **Affected Files:** `client/src/pages/student-groups.tsx`, `client/src/pages/manage-project.tsx`, `server/routes/groups.ts`, `server/routes/topics.ts`, `server/routes/projects.ts`, `server/db-storage.ts`
+  - **Resolution:** Made group-creation member validation course-aware (`BCA` 2–5 total, `MCA` 1–2 total), fixed creator enrollment double-counting, and gated `/api/student-groups` fetches on student-groups to `ADMIN`/`COORDINATOR`. Updated Change Topic modal to read `topicCode`/`projectType`. Included `mobile` in `getEnrollmentConflicts()`, serialized `createDirectProjectTopic`, `approveProjectTopic`, `bulkUploadProjectTopics`, and `selectProjectTopic` via transactions + `pg_advisory_xact_lock`, included deleted topics in `getNextTopicCode()`, auto-created team projects on MCA topic approval, and prioritized `studentGroup.supervisorId` across Excel Sheet 2/6 and project reports.
+
+- [x] **React Hooks, Cache Invalidation, UI Polish, Security Hardening & Dead Code Cleanup** — **COMPLETED**
+  - **Affected Files:** `client/src/pages/system-management.tsx`, `client/src/pages/approve-topics.tsx`, `client/src/pages/settings.tsx`, `client/src/components/manage-members-dialog.tsx`, `client/src/hooks/use-notifications.tsx`, `server/routes/{index,admin,groups,notifications,projects,topics,users,utils}.ts`, `server/auth.ts`, `server/websocket.ts`, `server/index.ts`
+  - **Resolution:** Fixed early-return hook ordering in `system-management.tsx`, `colSpan` mismatches in `approve-topics.tsx`, `profileForm` reset sync in `settings.tsx`, prefix cache invalidation in `manage-members-dialog.tsx`, and WebSocket reconnect cleanup in `use-notifications.tsx`. Removed dead `httpServer` creation from `server/routes/index.ts`, added `parsePositiveIntParam()` validation on numeric path params, added Zod validation on `PUT /api/profile`, lowered `authLimiter` to 30 failed attempts per 15 min, enforced `getSessionSecret()` (no hardcoded fallback; mandatory `SESSION_SECRET` in production), bounded request body limits, and stopped full JSON response body logging.
+  - **Verification:** `npm run check` (`tsc`), `npm run build` (`vite` + `esbuild`), `npm run test:search`, and ESM helper checks passed; DB-backed integration scripts (`npm run test:user-status`, `npm run test:backup`) require a running local PostgreSQL instance on port `5432`.
+
+---
 
 ### v2.3.2 - Completed & Verified
 

@@ -1,5 +1,4 @@
 import { Express, Router } from "express";
-import { createServer, type Server } from "http";
 import { DBStorage } from "../db-storage";
 
 import { registerAuthRoutes } from "./auth";
@@ -11,7 +10,7 @@ import { registerGroupRoutes } from "./groups";
 import { registerAdminRoutes } from "./admin";
 import { registerNotificationRoutes } from "./notifications";
 
-export async function registerRoutes(app: Express, storage: DBStorage): Promise<Server> {
+export async function registerRoutes(app: Express, storage: DBStorage): Promise<void> {
     const router = Router();
 
     registerAuthRoutes(router, storage);
@@ -24,7 +23,4 @@ export async function registerRoutes(app: Express, storage: DBStorage): Promise<
     registerNotificationRoutes(router, storage);
 
     app.use(router);
-
-    const httpServer = createServer(app);
-    return httpServer;
 }

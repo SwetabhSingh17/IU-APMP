@@ -194,6 +194,7 @@ export class DBStorage {
         firstName: String(row.firstName),
         lastName: String(row.lastName),
         email: String(row.email),
+        mobile: row.mobile ? String(row.mobile) : null,
         course: row.course ? String(row.course) : null,
         groupId: row.groupId ? Number(row.groupId) : null,
         groupName: row.groupName ? String(row.groupName) : null,
@@ -820,8 +821,7 @@ export class DBStorage {
       .from(projectTopics)
       .where(and(
         isNotNull(projectTopics.topicCode),
-        like(projectTopics.topicCode, "PUGID26%"),
-        eq(projectTopics.isDeleted, false)
+        like(projectTopics.topicCode, "PUGID26%")
       ));
 
     let maxSequence = 0;
@@ -851,24 +851,27 @@ export class DBStorage {
     facultyId: number;
     creatorName?: string;
   }): Promise<ProjectTopic> {
-    const topicCode = await this.getNextTopicCode();
+    const createdTopic = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(26001)`);
+      const topicCode = await this.getNextTopicCode(tx);
 
-    const [topic] = await db
-      .insert(projectTopics)
-      .values({
-        topicCode,
-        title: data.title,
-        description: data.description || null,
-        submittedById: data.facultyId,
-        technology: data.technology,
-        projectType: data.projectType,
-        course: data.course,
-        estimatedComplexity: data.estimatedComplexity || "Medium",
-        status: "approved",
-      })
-      .returning();
+      const [topic] = await tx
+        .insert(projectTopics)
+        .values({
+          topicCode,
+          title: data.title,
+          description: data.description || null,
+          submittedById: data.facultyId,
+          technology: data.technology,
+          projectType: data.projectType,
+          course: data.course,
+          estimatedComplexity: data.estimatedComplexity || "Medium",
+          status: "approved",
+        })
+        .returning();
 
-    const createdTopic = topic as ProjectTopic;
+      return topic as ProjectTopic;
+    });
 
     // Notify the assigned faculty member
     await this.createNotification({
@@ -881,13 +884,37 @@ export class DBStorage {
   }
 
   async approveProjectTopic(id: number, feedback?: string): Promise<ProjectTopic | undefined> {
-    const [topic] = await db.update(projectTopics)
-      .set({ status: "approved", feedback })
-      .where(eq(projectTopics.id, id))
-      .returning();
+    const topic = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(projectTopics)
+        .where(eq(projectTopics.id, id))
+        .limit(1);
+
+      if (!existing) return undefined;
+
+      let assignedTopicCode = existing.topicCode;
+      if (!assignedTopicCode) {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(26001)`);
+        assignedTopicCode = await this.getNextTopicCode(tx);
+      }
+
+      const [updated] = await tx
+        .update(projectTopics)
+        .set({
+          status: "approved",
+          feedback,
+          topicCode: assignedTopicCode,
+          updatedAt: new Date(),
+        })
+        .where(eq(projectTopics.id, id))
+        .returning();
+
+      return updated as ProjectTopic | undefined;
+    });
 
     if (topic) {
-      // Notify the supervisor who submitted it
+      // Notify the supervisor/submitter
       await this.createNotification({
         userId: topic.submittedById,
         title: "Topic Approved",
@@ -905,7 +932,7 @@ export class DBStorage {
       }
     }
 
-    return topic as ProjectTopic | undefined;
+    return topic;
   }
 
   async rejectProjectTopic(id: number, feedback: string): Promise<ProjectTopic | undefined> {
@@ -1016,6 +1043,153 @@ export class DBStorage {
     });
   }
 
+  async selectProjectTopic(userId: number, topicId: number): Promise<StudentProject> {
+    return await db.transaction(async (tx) => {
+      // Serialize concurrent topic selections targeting the same topicId
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${260000 + topicId})`);
+
+      const [user] = await tx.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (!user) {
+        const err: any = new Error("Student not found");
+        err.status = 404;
+        throw err;
+      }
+
+      const [topic] = await tx.select().from(projectTopics).where(eq(projectTopics.id, topicId)).limit(1);
+      if (!topic || topic.isDeleted) {
+        const err: any = new Error("Topic not found");
+        err.status = 404;
+        throw err;
+      }
+      if (topic.status !== "approved") {
+        const err: any = new Error("Selected topic is not approved");
+        err.status = 400;
+        throw err;
+      }
+
+      if (user.course && topic.course && user.course !== topic.course) {
+        const err: any = new Error(`You are in ${user.course} but the selected topic is for ${topic.course}. You cannot select this topic.`);
+        err.status = 400;
+        throw err;
+      }
+
+      const [existingTopicAllotment] = await tx
+        .select({ id: studentProjects.id })
+        .from(studentProjects)
+        .where(eq(studentProjects.topicId, topicId))
+        .limit(1);
+
+      if (existingTopicAllotment) {
+        const err: any = new Error("This topic has already been selected by another student/group");
+        err.status = 400;
+        throw err;
+      }
+
+      // Check student's accepted team membership
+      const [membership] = await tx
+        .select({ group: studentGroups, status: studentGroupMembers.status })
+        .from(studentGroupMembers)
+        .innerJoin(studentGroups, eq(studentGroupMembers.groupId, studentGroups.id))
+        .where(and(eq(studentGroupMembers.userId, userId), eq(studentGroupMembers.status, "accepted")))
+        .limit(1);
+
+      if (membership?.group) {
+        const userGroup = membership.group;
+        const memberRows = await tx
+          .select({ user: users })
+          .from(studentGroupMembers)
+          .innerJoin(users, eq(studentGroupMembers.userId, users.id))
+          .where(and(
+            eq(studentGroupMembers.groupId, userGroup.id),
+            eq(studentGroupMembers.status, "accepted")
+          ));
+
+        const groupMembers = memberRows.map(r => r.user);
+        const creatorIsStudentMember = groupMembers.some(m => m.id === userGroup.createdById);
+        if (creatorIsStudentMember && userGroup.createdById !== userId) {
+          const err: any = new Error("Only the group creator can select a project topic.");
+          err.status = 403;
+          throw err;
+        }
+
+        const memberIds = groupMembers.map(m => m.id);
+        if (memberIds.length > 0) {
+          const existingMemberProjects = await tx
+            .select({ studentId: studentProjects.studentId })
+            .from(studentProjects)
+            .where(inArray(studentProjects.studentId, memberIds))
+            .limit(1);
+
+          if (existingMemberProjects.length > 0) {
+            const conflictingMember = groupMembers.find(m => m.id === existingMemberProjects[0].studentId);
+            const err: any = new Error(
+              `Group member ${conflictingMember?.firstName ?? ""} ${conflictingMember?.lastName ?? ""} already has a project assigned.`.trim()
+            );
+            err.status = 400;
+            throw err;
+          }
+        }
+
+        const insertedProjects = await Promise.all(
+          groupMembers.map(member =>
+            tx.insert(studentProjects).values({ studentId: member.id, topicId }).returning()
+          )
+        );
+
+        if (topic.submittedById) {
+          await tx
+            .update(studentGroups)
+            .set({ supervisorId: topic.submittedById, updatedAt: new Date() })
+            .where(eq(studentGroups.id, userGroup.id));
+        }
+
+        return insertedProjects[0][0] as StudentProject;
+      }
+
+      // Individual fallback
+      const existingPersonal = await tx
+        .select({ id: studentProjects.id })
+        .from(studentProjects)
+        .where(eq(studentProjects.studentId, userId))
+        .limit(1);
+
+      if (existingPersonal.length > 0) {
+        const err: any = new Error("You already have a project");
+        err.status = 400;
+        throw err;
+      }
+
+      const [project] = await tx
+        .insert(studentProjects)
+        .values({ studentId: userId, topicId })
+        .returning();
+
+      return project as StudentProject;
+    });
+  }
+
+  async isSupervisorForProject(supervisorId: number, project: StudentProject): Promise<boolean> {
+    const topic = await this.getProjectTopic(project.topicId);
+    if (topic && topic.submittedById === supervisorId) {
+      return true;
+    }
+
+    const membership = await this.getUserGroupMembership(project.studentId);
+    if (membership?.status === "accepted" && membership.group.supervisorId === supervisorId) {
+      return true;
+    }
+
+    const student = await this.getUser(project.studentId);
+    if (student?.groupId) {
+      const group = await this.getGroup(student.groupId);
+      if (group && group.supervisorId === supervisorId) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   async createStudentProject(project: InsertStudentProject): Promise<StudentProject> {
     // Note: progress is not in InsertStudentProject, it defaults to 0 in DB.
     const [newProject] = await db.insert(studentProjects).values(project).returning();
@@ -1027,7 +1201,14 @@ export class DBStorage {
     return project as StudentProject | undefined;
   }
 
-  async getAllProjects(course?: string): Promise<(StudentProject & { topic: ProjectTopic; student: User; supervisor?: User })[]> {
+  async getAllProjects(course?: string): Promise<(StudentProject & {
+    topic: ProjectTopic;
+    student: User;
+    supervisor?: User;
+    marks: number | null;
+    score: number | null;
+    feedback: string | null;
+  })[]> {
     const rows = await db.select({
       project: studentProjects,
       topic: projectTopics,
@@ -1041,6 +1222,8 @@ export class DBStorage {
     const submitterIds = Array.from(new Set(rows.map(r => r.topic.submittedById).filter(id => id != null) as number[]));
 
     const studentUserIds = rows.map(r => r.student.id);
+    const projectIds = rows.map(r => r.project.id);
+
     let groupSupervisorMap = new Map<number, number | null>();
     if (studentUserIds.length > 0) {
       const memberships = await db.select({
@@ -1056,6 +1239,21 @@ export class DBStorage {
       memberships.forEach(m => groupSupervisorMap.set(m.studentId, m.supervisorId));
     }
 
+    const latestAssessmentMap = new Map<number, ProjectAssessment>();
+    if (projectIds.length > 0) {
+      const assessments = await db
+        .select()
+        .from(projectAssessments)
+        .where(inArray(projectAssessments.projectId, projectIds))
+        .orderBy(desc(projectAssessments.updatedAt), desc(projectAssessments.id));
+
+      for (const a of assessments) {
+        if (a.projectId && !latestAssessmentMap.has(a.projectId)) {
+          latestAssessmentMap.set(a.projectId, a as ProjectAssessment);
+        }
+      }
+    }
+
     const groupSupervisorIds = Array.from(new Set(Array.from(groupSupervisorMap.values()).filter(id => id != null) as number[]));
     const allFacultyIds = Array.from(new Set([...submitterIds, ...groupSupervisorIds]));
 
@@ -1069,10 +1267,15 @@ export class DBStorage {
       const groupSupId = groupSupervisorMap.get(r.student.id);
       const supervisor = (groupSupId ? facultyMap.get(groupSupId) : undefined) ||
                          (r.topic.submittedById ? facultyMap.get(r.topic.submittedById) : undefined);
+      const assessment = latestAssessmentMap.get(r.project.id);
+      const score = assessment ? assessment.score : null;
       return {
         ...(r.project as StudentProject),
         student: r.student as User,
         supervisor,
+        marks: score,
+        score,
+        feedback: assessment?.feedback ?? null,
         topic: {
           ...(r.topic as ProjectTopic),
           submittedBy: r.topic.submittedById ? facultyMap.get(r.topic.submittedById) : undefined
@@ -2167,23 +2370,174 @@ export class DBStorage {
   }
 
   // Statistics
-  async getDepartmentStats(): Promise<Record<string, { progress: number, studentCount: number, projectCount: number }>> {
-    const projects = await this.getAllProjects();
-    const stats: Record<string, { progress: number, studentCount: number, projectCount: number }> = {};
+  async getDepartmentStats(course?: string): Promise<Record<string, { progress: number, studentCount: number, projectCount: number }>> {
+    const projects = await this.getAllProjects(course);
+    const stats: Record<string, { progress: number, studentCount: number, projectCount: number, studentIds: Set<number> }> = {};
 
     for (const p of projects) {
-      const dept = 'General';
-      if (!stats[dept]) stats[dept] = { progress: 0, studentCount: 0, projectCount: 0 };
+      const dept = p.student.department || p.supervisor?.department || p.topic.course || "Computer Application";
+      if (!stats[dept]) {
+        stats[dept] = { progress: 0, studentCount: 0, projectCount: 0, studentIds: new Set() };
+      }
 
       stats[dept].projectCount++;
       stats[dept].progress += p.progress || 0;
-      stats[dept].studentCount++; // Approximate
+      stats[dept].studentIds.add(p.student.id);
     }
 
-    for (const dept in stats) {
-      stats[dept].progress = Math.round(stats[dept].progress / (stats[dept].projectCount || 1));
+    const result: Record<string, { progress: number, studentCount: number, projectCount: number }> = {};
+    for (const dept of Object.keys(stats)) {
+      result[dept] = {
+        progress: Math.round(stats[dept].progress / (stats[dept].projectCount || 1)),
+        studentCount: stats[dept].studentIds.size,
+        projectCount: stats[dept].projectCount,
+      };
     }
-    return stats;
+    return result;
+  }
+
+  async getRecentActivities(course?: string, limit = 10): Promise<{
+    id: string;
+    type: string;
+    message: string;
+    timestamp: string;
+    createdAt: string;
+  }[]> {
+    const normalizedCourse = course ? course.trim().toUpperCase() : undefined;
+
+    const [recentTopics, recentGroups, recentSelections, recentAssessments] = await Promise.all([
+      db
+        .select({
+          id: projectTopics.id,
+          title: projectTopics.title,
+          status: projectTopics.status,
+          course: projectTopics.course,
+          createdAt: projectTopics.createdAt,
+          updatedAt: projectTopics.updatedAt,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          prefix: users.prefix,
+        })
+        .from(projectTopics)
+        .leftJoin(users, eq(projectTopics.submittedById, users.id))
+        .where(and(
+          eq(projectTopics.isDeleted, false),
+          normalizedCourse ? eq(projectTopics.course, normalizedCourse) : undefined
+        ))
+        .orderBy(desc(projectTopics.updatedAt))
+        .limit(limit),
+
+      db
+        .select({
+          id: studentGroups.id,
+          name: studentGroups.name,
+          projectTeamId: studentGroups.projectTeamId,
+          course: studentGroups.course,
+          createdAt: studentGroups.createdAt,
+        })
+        .from(studentGroups)
+        .where(normalizedCourse ? eq(studentGroups.course, normalizedCourse) : undefined)
+        .orderBy(desc(studentGroups.createdAt))
+        .limit(limit),
+
+      db
+        .select({
+          id: studentProjects.id,
+          createdAt: studentProjects.createdAt,
+          topicTitle: projectTopics.title,
+          topicCourse: projectTopics.course,
+          firstName: users.firstName,
+          lastName: users.lastName,
+        })
+        .from(studentProjects)
+        .innerJoin(projectTopics, eq(studentProjects.topicId, projectTopics.id))
+        .innerJoin(users, eq(studentProjects.studentId, users.id))
+        .where(normalizedCourse ? eq(projectTopics.course, normalizedCourse) : undefined)
+        .orderBy(desc(studentProjects.createdAt))
+        .limit(limit),
+
+      db
+        .select({
+          id: projectAssessments.id,
+          score: projectAssessments.score,
+          updatedAt: projectAssessments.updatedAt,
+          topicTitle: projectTopics.title,
+          topicCourse: projectTopics.course,
+          firstName: users.firstName,
+          lastName: users.lastName,
+        })
+        .from(projectAssessments)
+        .innerJoin(studentProjects, eq(projectAssessments.projectId, studentProjects.id))
+        .innerJoin(projectTopics, eq(studentProjects.topicId, projectTopics.id))
+        .innerJoin(users, eq(studentProjects.studentId, users.id))
+        .where(normalizedCourse ? eq(projectTopics.course, normalizedCourse) : undefined)
+        .orderBy(desc(projectAssessments.updatedAt))
+        .limit(limit),
+    ]);
+
+    const formatTimestamp = (d: Date) =>
+      d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+    const events: { id: string; type: string; message: string; timestamp: string; createdAt: string; ts: number }[] = [];
+
+    for (const t of recentTopics) {
+      const ts = new Date(t.updatedAt || t.createdAt);
+      const author = `${t.prefix ? `${t.prefix} ` : ""}${t.firstName || ""} ${t.lastName || ""}`.trim() || "Faculty";
+      const actionVerb = t.status === "approved" ? "approved for" : t.status === "rejected" ? "rejected for" : "submitted by";
+      const message =
+        t.status === "approved"
+          ? `Topic "${t.title}" (${t.course}) approved`
+          : `${author} ${actionVerb} topic "${t.title}" (${t.course})`;
+      events.push({
+        id: `topic-${t.id}`,
+        type: "topic_submitted",
+        message,
+        timestamp: formatTimestamp(ts),
+        createdAt: ts.toISOString(),
+        ts: ts.getTime(),
+      });
+    }
+
+    for (const g of recentGroups) {
+      const ts = new Date(g.createdAt);
+      events.push({
+        id: `group-${g.id}`,
+        type: "topic_selected",
+        message: `Team "${g.name}"${g.projectTeamId ? ` (${g.projectTeamId})` : ""} formed${g.course ? ` [${g.course}]` : ""}`,
+        timestamp: formatTimestamp(ts),
+        createdAt: ts.toISOString(),
+        ts: ts.getTime(),
+      });
+    }
+
+    for (const s of recentSelections) {
+      const ts = new Date(s.createdAt);
+      events.push({
+        id: `project-${s.id}`,
+        type: "topic_selected",
+        message: `${s.firstName} ${s.lastName} allotted topic "${s.topicTitle}"`,
+        timestamp: formatTimestamp(ts),
+        createdAt: ts.toISOString(),
+        ts: ts.getTime(),
+      });
+    }
+
+    for (const a of recentAssessments) {
+      const ts = new Date(a.updatedAt);
+      events.push({
+        id: `assessment-${a.id}`,
+        type: "deadline",
+        message: `${a.firstName} ${a.lastName} evaluated on "${a.topicTitle}" (Score: ${a.score})`,
+        timestamp: formatTimestamp(ts),
+        createdAt: ts.toISOString(),
+        ts: ts.getTime(),
+      });
+    }
+
+    return events
+      .sort((a, b) => b.ts - a.ts)
+      .slice(0, limit)
+      .map(({ ts: _ts, ...rest }) => rest);
   }
 
   async getProjectMilestones(projectId: number): Promise<ProjectMilestone[]> {
@@ -2192,6 +2546,8 @@ export class DBStorage {
 
   // Admin operations
   async exportData(): Promise<any> {
+    await DBStorage.ensurePreferencesTable();
+
     const groupsData = await db.select().from(studentGroups);
     const usersData = await db.select().from(users);
     const groupMembersData = await db.select().from(studentGroupMembers);
@@ -2200,12 +2556,13 @@ export class DBStorage {
     const assessmentsData = await db.select().from(projectAssessments);
     const milestonesData = await db.select().from(projectMilestones);
     const notificationsData = await db.select().from(notifications);
+    const notificationPreferencesData = await db.select().from(userNotificationPreferences);
 
     const timestamp = new Date().toISOString();
     const metadata = {
       portalName: "Integral University Academic Project Management Portal (IU-APMP)",
       portalCode: "IU-APMP",
-      version: "2.3.2",
+      version: "2.3.3",
       exportedAt: timestamp,
       recordCounts: {
         studentGroups: groupsData.length,
@@ -2216,6 +2573,7 @@ export class DBStorage {
         projectAssessments: assessmentsData.length,
         projectMilestones: milestonesData.length,
         notifications: notificationsData.length,
+        userNotificationPreferences: notificationPreferencesData.length,
         totalRecords: (
           groupsData.length +
           usersData.length +
@@ -2224,7 +2582,8 @@ export class DBStorage {
           projectsData.length +
           assessmentsData.length +
           milestonesData.length +
-          notificationsData.length
+          notificationsData.length +
+          notificationPreferencesData.length
         )
       }
     };
@@ -2239,6 +2598,7 @@ export class DBStorage {
       projectAssessments: assessmentsData,
       projectMilestones: milestonesData,
       notifications: notificationsData,
+      userNotificationPreferences: notificationPreferencesData,
       timestamp
     };
   }
@@ -2288,7 +2648,8 @@ export class DBStorage {
       generateTableInserts('student_projects', data.studentProjects || []),
       generateTableInserts('project_assessments', data.projectAssessments || []),
       generateTableInserts('project_milestones', data.projectMilestones || []),
-      generateTableInserts('notifications', data.notifications || [])
+      generateTableInserts('notifications', data.notifications || []),
+      generateTableInserts('user_notification_preferences', data.userNotificationPreferences || [])
     ].join('\n');
 
     const sequences = [
@@ -2301,6 +2662,7 @@ export class DBStorage {
       'SELECT setval(pg_get_serial_sequence(\'"project_assessments"\', \'id\'), COALESCE((SELECT MAX(id) FROM "project_assessments"), 0) + 1, false);',
       'SELECT setval(pg_get_serial_sequence(\'"project_milestones"\', \'id\'), COALESCE((SELECT MAX(id) FROM "project_milestones"), 0) + 1, false);',
       'SELECT setval(pg_get_serial_sequence(\'"notifications"\', \'id\'), COALESCE((SELECT MAX(id) FROM "notifications"), 0) + 1, false);',
+      'SELECT setval(pg_get_serial_sequence(\'"user_notification_preferences"\', \'id\'), COALESCE((SELECT MAX(id) FROM "user_notification_preferences"), 0) + 1, false);',
       'COMMIT;\n'
     ].join('\n');
 
@@ -2332,6 +2694,7 @@ export class DBStorage {
     tablesFolder.file("project_assessments.json", JSON.stringify(data.projectAssessments, null, 2));
     tablesFolder.file("project_milestones.json", JSON.stringify(data.projectMilestones, null, 2));
     tablesFolder.file("notifications.json", JSON.stringify(data.notifications, null, 2));
+    tablesFolder.file("user_notification_preferences.json", JSON.stringify(data.userNotificationPreferences || [], null, 2));
 
     // 4. SQL recovery script
     const sqlDump = this.generateSqlDump(data);
@@ -2380,8 +2743,9 @@ export class DBStorage {
 
     try {
       // TRUNCATE is transactional DDL in PostgreSQL — all-or-nothing.
+      await DBStorage.ensurePreferencesTable();
       await db.transaction(async (tx) => {
-        const dataTables = `"project_assessments", "project_milestones", "student_projects", "student_group_members", "student_groups", "project_topics", "notifications", "users"`;
+        const dataTables = `"user_notification_preferences", "project_assessments", "project_milestones", "student_projects", "student_group_members", "student_groups", "project_topics", "notifications", "users"`;
         if (!preserveSessions) {
           await tx.execute(sql.raw(`TRUNCATE TABLE ${dataTables}, "session" RESTART IDENTITY CASCADE`));
         } else {
@@ -2453,6 +2817,7 @@ export class DBStorage {
             projectAssessments: await readTable("project_assessments"),
             projectMilestones: await readTable("project_milestones"),
             notifications: await readTable("notifications"),
+            userNotificationPreferences: await readTable("user_notification_preferences"),
           };
         } else {
           const text = data.toString("utf-8");
@@ -2522,11 +2887,12 @@ export class DBStorage {
     };
 
     // 3. Execute atomic transaction
+    await DBStorage.ensurePreferencesTable();
     try {
       emit("preparing", 30, "Preparing database transaction & deferred constraints...", "Resetting table state");
       await db.transaction(async (tx) => {
         // Step A: Truncate tables (preserving sessions if requested)
-        const dataTables = `"project_assessments", "project_milestones", "student_projects", "student_group_members", "student_groups", "project_topics", "notifications", "users"`;
+        const dataTables = `"user_notification_preferences", "project_assessments", "project_milestones", "student_projects", "student_group_members", "student_groups", "project_topics", "notifications", "users"`;
         if (!preserveSessions) {
           await tx.execute(sql.raw(`TRUNCATE TABLE ${dataTables}, "session" RESTART IDENTITY CASCADE`));
         } else {
@@ -2641,45 +3007,59 @@ export class DBStorage {
         await batchInsert(studentProjects, cleanProjects, "Student Project Allocations", 80, 85);
 
         // 6. project_assessments (links projectId -> studentProjects.id, supervisorId -> users.id)
-        const cleanAssessments = (payload.projectAssessments || []).map((assessment: any) => ({
-          id: assessment.id,
-          projectId: assessment.projectId,
-          supervisorId: assessment.supervisorId,
-          assessmentType: assessment.assessmentType,
-          marks: assessment.marks,
-          feedback: assessment.feedback ?? null,
-          createdAt: toDate(assessment.createdAt) || new Date(),
-          updatedAt: toDate(assessment.updatedAt) || new Date(),
-        }));
+        const cleanAssessments = (payload.projectAssessments || []).map((assessment: any) => {
+          const rawScore = assessment.score ?? assessment.marks ?? 0;
+          const score = typeof rawScore === "number" ? rawScore : Number(rawScore) || 0;
+          return {
+            id: assessment.id,
+            projectId: assessment.projectId ?? null,
+            supervisorId: assessment.supervisorId ?? null,
+            score,
+            feedback: assessment.feedback ?? null,
+            createdAt: toDate(assessment.createdAt) || new Date(),
+            updatedAt: toDate(assessment.updatedAt) || new Date(),
+          };
+        });
         await batchInsert(projectAssessments, cleanAssessments, "Project Assessments & Marks", 85, 88);
 
         // 7. project_milestones (links projectId -> studentProjects.id)
         const cleanMilestones = (payload.projectMilestones || []).map((milestone: any) => ({
           id: milestone.id,
-          projectId: milestone.projectId,
+          projectId: milestone.projectId ?? null,
           title: milestone.title,
-          description: milestone.description ?? null,
+          description: milestone.description ?? "",
           dueDate: toDate(milestone.dueDate) || new Date(),
+          status: milestone.status || (milestone.isCompleted ? "completed" : "pending"),
           completedAt: toDate(milestone.completedAt),
-          isCompleted: Boolean(milestone.isCompleted),
           createdAt: toDate(milestone.createdAt) || new Date(),
           updatedAt: toDate(milestone.updatedAt) || new Date(),
         }));
-        await batchInsert(projectMilestones, cleanMilestones, "Milestones & Deadlines", 88, 91);
+        await batchInsert(projectMilestones, cleanMilestones, "Milestones & Deadlines", 88, 90);
 
         // 8. notifications (links userId -> users.id)
         const cleanNotifs = (payload.notifications || []).map((notif: any) => ({
           id: notif.id,
-          userId: notif.userId,
+          userId: notif.userId ?? null,
           title: notif.title,
           message: notif.message,
-          type: notif.type,
           isRead: Boolean(notif.isRead),
-          metadata: notif.metadata ?? null,
           createdAt: toDate(notif.createdAt) || new Date(),
           updatedAt: toDate(notif.updatedAt) || new Date(),
         }));
-        await batchInsert(notifications, cleanNotifs, "System Audit Notifications", 91, 94);
+        await batchInsert(notifications, cleanNotifs, "System Audit Notifications", 90, 93);
+
+        // 9. user_notification_preferences (links userId -> users.id)
+        const cleanPreferences = (payload.userNotificationPreferences || []).map((pref: any) => ({
+          id: pref.id,
+          userId: pref.userId,
+          emailNotifications: pref.emailNotifications !== false,
+          projectUpdates: pref.projectUpdates !== false,
+          deadlineReminders: pref.deadlineReminders !== false,
+          systemAnnouncements: pref.systemAnnouncements !== false,
+          createdAt: toDate(pref.createdAt) || new Date(),
+          updatedAt: toDate(pref.updatedAt) || new Date(),
+        }));
+        await batchInsert(userNotificationPreferences, cleanPreferences, "Notification Preferences", 93, 95);
 
         // Step C: Sequence realign inside transaction
         emit("sequences", 96, "Synchronizing sequence counters...", "Aligning sequences past MAX(id)");
@@ -2711,7 +3091,8 @@ export class DBStorage {
       "student_projects",
       "project_assessments",
       "project_milestones",
-      "notifications"
+      "notifications",
+      "user_notification_preferences"
     ];
     for (const table of tables) {
       try {
@@ -3082,7 +3463,10 @@ export class DBStorage {
     ungroupedStudents.forEach((student) => {
       const p = projectByStudent.get(student.id);
       const topic = p ? topicMap.get(p.topicId) : undefined;
-      const supervisor = topic?.submittedById ? userMap.get(topic.submittedById) : undefined;
+      const fallbackGroup = student.groupId ? groupMap.get(student.groupId) : undefined;
+      const supervisor = fallbackGroup?.supervisorId
+        ? userMap.get(fallbackGroup.supervisorId)
+        : (topic?.submittedById ? userMap.get(topic.submittedById) : undefined);
 
       let projectDisplay = "Not Assigned";
       if (topic) {
@@ -3285,7 +3669,10 @@ export class DBStorage {
     allProjects.forEach((proj, idx) => {
       const student = userMap.get(proj.studentId);
       const topic = topicMap.get(proj.topicId);
-      const supervisor = topic ? userMap.get(topic.submittedById) : undefined;
+      const studentGroup = student ? studentGroupMap.get(student.id) : undefined;
+      const supervisor = studentGroup?.supervisorId
+        ? userMap.get(studentGroup.supervisorId)
+        : (topic?.submittedById ? userMap.get(topic.submittedById) : undefined);
 
       ws6.addRow({
         sno: idx + 1,
@@ -4043,116 +4430,123 @@ export class DBStorage {
         .map((t) => variants[t] || t);
     };
 
-    // Calculate current maximum sequence for PUGID26xxx
-    const existingTopicsWithCodes = await db
-      .select({ topicCode: projectTopics.topicCode })
-      .from(projectTopics)
-      .where(and(isNotNull(projectTopics.topicCode), like(projectTopics.topicCode, "PUGID26%")));
-
-    let maxSequence = 0;
-    for (const t of existingTopicsWithCodes) {
-      if (t.topicCode) {
-        const match = t.topicCode.match(/^PUGID26(\d+)$/i);
-        if (match) {
-          const num = parseInt(match[1], 10);
-          if (!isNaN(num) && num > maxSequence) {
-            maxSequence = num;
-          }
-        }
-      }
-    }
-
-    let nextSequence = maxSequence + 1;
     let firstGeneratedCode: string | undefined;
     let lastGeneratedCode: string | undefined;
 
-    // Process rows sequentially to guarantee deterministic, ordered PUGID assignment
-    for (const row of rows) {
-      const cleanEmail = String(row.facultyEmail || "").trim().toLowerCase();
-      const rawName = String(row.facultyName || "").trim();
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(26001)`);
 
-      // 1. Cross-check email against supervisors in database
-      const supervisor = supervisorsByEmail.get(cleanEmail);
-      if (!supervisor) {
-        result.unmatchedSupervisors++;
-        result.failureRecords.push({
-          rowNumber: row.rowNumber,
-          facultyName: rawName,
-          facultyEmail: cleanEmail,
-          reason: "Upload Failed: Supervisor email not found in database",
-        });
-        continue;
+      // Calculate current maximum sequence for PUGID26xxx atomically under lock
+      const existingTopicsWithCodes = await tx
+        .select({ topicCode: projectTopics.topicCode })
+        .from(projectTopics)
+        .where(and(isNotNull(projectTopics.topicCode), like(projectTopics.topicCode, "PUGID26%")));
+
+      let maxSequence = 0;
+      for (const t of existingTopicsWithCodes) {
+        if (t.topicCode) {
+          const match = t.topicCode.match(/^PUGID26(\d+)$/i);
+          if (match) {
+            const num = parseInt(match[1], 10);
+            if (!isNaN(num) && num > maxSequence) {
+              maxSequence = num;
+            }
+          }
+        }
       }
 
-      // 2. Cross-check faculty name compatibility
-      const dbFullName = `${supervisor.prefix ? supervisor.prefix + " " : ""}${supervisor.firstName} ${supervisor.lastName || ""}`.trim();
-      const excelTokens = normalizeTokens(rawName);
-      const dbTokens = normalizeTokens(dbFullName);
+      let nextSequence = maxSequence + 1;
 
-      // Verify token overlap (at least one substantial token matches)
-      const hasTokenMatch = excelTokens.some((token) => dbTokens.includes(token));
-      if (excelTokens.length > 0 && dbTokens.length > 0 && !hasTokenMatch) {
-        result.unmatchedSupervisors++;
-        result.failureRecords.push({
-          rowNumber: row.rowNumber,
-          facultyName: rawName,
-          facultyEmail: cleanEmail,
-          reason: `Upload Failed: Supervisor name '${rawName}' does not match database record '${dbFullName}' for email '${cleanEmail}'`,
-        });
-        continue;
-      }
+      // Process rows sequentially to guarantee deterministic, ordered PUGID assignment
+      for (const row of rows) {
+        const cleanEmail = String(row.facultyEmail || "").trim().toLowerCase();
+        const rawName = String(row.facultyName || "").trim();
 
-      // 3. Supervisor verified! Proceed to insert topics with sequential PUGID26xxx
-      const rowTopicCodes: string[] = [];
-      const rowTopicTitles: string[] = [];
-
-      for (const t of row.topics) {
-        const seqStr = String(nextSequence++).padStart(3, "0");
-        const topicCode = `PUGID26${seqStr}`;
-
-        if (!firstGeneratedCode) firstGeneratedCode = topicCode;
-        lastGeneratedCode = topicCode;
-
-        try {
-          const [inserted] = await db
-            .insert(projectTopics)
-            .values({
-              topicCode,
-              title: t.title,
-              description: t.description,
-              technology: t.technology || "General / Web Development",
-              projectType: t.projectType || "Web Application",
-              course: course.toUpperCase(),
-              submittedById: supervisor.id,
-              status: options?.autoApprove !== false ? "approved" : "pending",
-              estimatedComplexity: "Medium",
-            })
-            .returning();
-
-          rowTopicCodes.push(topicCode);
-          rowTopicTitles.push(inserted.title);
-          result.totalTopicsCreated++;
-        } catch (err: any) {
+        // 1. Cross-check email against supervisors in database
+        const supervisor = supervisorsByEmail.get(cleanEmail);
+        if (!supervisor) {
+          result.unmatchedSupervisors++;
           result.failureRecords.push({
             rowNumber: row.rowNumber,
             facultyName: rawName,
             facultyEmail: cleanEmail,
-            reason: `Database error inserting topic '${t.title}': ${err.message}`,
+            reason: "Upload Failed: Supervisor email not found in database",
           });
+          continue;
         }
-      }
 
-      result.matchedSupervisors++;
-      result.successRecords.push({
-        rowNumber: row.rowNumber,
-        facultyName: rawName,
-        facultyEmail: cleanEmail,
-        supervisorId: supervisor.id,
-        empId: supervisor.empId || null,
-        topicCodes: rowTopicCodes,
-        topicTitles: rowTopicTitles,
-      });
-    }
+        // 2. Cross-check faculty name compatibility
+        const dbFullName = `${supervisor.prefix ? supervisor.prefix + " " : ""}${supervisor.firstName} ${supervisor.lastName || ""}`.trim();
+        const excelTokens = normalizeTokens(rawName);
+        const dbTokens = normalizeTokens(dbFullName);
+
+        // Verify token overlap (at least one substantial token matches)
+        const hasTokenMatch = excelTokens.some((token) => dbTokens.includes(token));
+        if (excelTokens.length > 0 && dbTokens.length > 0 && !hasTokenMatch) {
+          result.unmatchedSupervisors++;
+          result.failureRecords.push({
+            rowNumber: row.rowNumber,
+            facultyName: rawName,
+            facultyEmail: cleanEmail,
+            reason: `Upload Failed: Supervisor name '${rawName}' does not match database record '${dbFullName}' for email '${cleanEmail}'`,
+          });
+          continue;
+        }
+
+        // 3. Supervisor verified! Proceed to insert topics with sequential PUGID26xxx
+        const rowTopicCodes: string[] = [];
+        const rowTopicTitles: string[] = [];
+
+        for (const t of row.topics) {
+          const seqStr = String(nextSequence++).padStart(3, "0");
+          const topicCode = `PUGID26${seqStr}`;
+
+          if (!firstGeneratedCode) firstGeneratedCode = topicCode;
+          lastGeneratedCode = topicCode;
+
+          try {
+            const [inserted] = await tx.transaction(async (sp) => {
+              return sp
+                .insert(projectTopics)
+                .values({
+                  topicCode,
+                  title: t.title,
+                  description: t.description,
+                  technology: t.technology || "General / Web Development",
+                  projectType: t.projectType || "Web Application",
+                  course: course.toUpperCase(),
+                  submittedById: supervisor.id,
+                  status: options?.autoApprove !== false ? "approved" : "pending",
+                  estimatedComplexity: "Medium",
+                })
+                .returning();
+            });
+
+            rowTopicCodes.push(topicCode);
+            rowTopicTitles.push(inserted.title);
+            result.totalTopicsCreated++;
+          } catch (err: any) {
+            result.failureRecords.push({
+              rowNumber: row.rowNumber,
+              facultyName: rawName,
+              facultyEmail: cleanEmail,
+              reason: `Database error inserting topic '${t.title}': ${err.message}`,
+            });
+          }
+        }
+
+        result.matchedSupervisors++;
+        result.successRecords.push({
+          rowNumber: row.rowNumber,
+          facultyName: rawName,
+          facultyEmail: cleanEmail,
+          supervisorId: supervisor.id,
+          empId: supervisor.empId || null,
+          topicCodes: rowTopicCodes,
+          topicTitles: rowTopicTitles,
+        });
+      }
+    });
 
     if (firstGeneratedCode && lastGeneratedCode) {
       result.generatedIdRange = {

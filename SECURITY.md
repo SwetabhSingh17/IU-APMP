@@ -7,7 +7,7 @@ This document outlines the security policies, supported versions, protective mea
 ## 📋 Table of Contents
 
 - [Supported Versions](#supported-versions)
-- [Security Posture (v2.3.2)](#security-posture-v232)
+- [Security Posture (v2.3.3)](#security-posture-v233)
   - [Authentication & Cryptography](#authentication--cryptography)
   - [Access Control & Authorization](#access-control--authorization)
   - [Network & Infrastructure Security](#network--infrastructure-security)
@@ -22,14 +22,14 @@ Currently, the following versions of this project are actively supported with se
 
 | Version | Supported | Notes |
 |:---|:---:|:---|
-| **v2.x** | ✅ | Actively supported (Current production release: v2.3.2) |
+| **v2.x** | ✅ | Actively supported (Current production release: v2.3.3) |
 | **v1.9.x** | ✅ | Critical security maintenance |
 | **v1.8.x** | ✅ | Legacy security maintenance |
 | **< v1.8** | ❌ | Unsupported; please upgrade to v2.x |
 
 ---
 
-## Security Posture (v2.3.2)
+## Security Posture (v2.3.3)
 
 IU-APMP ships with the following protections in place:
 
@@ -41,7 +41,7 @@ IU-APMP ships with the following protections in place:
 - **Granular Error Codes & Leakage Prevention** — Standardized machine-readable error codes (`USER_NOT_FOUND`, `INVALID_PASSWORD`, `ACCOUNT_DEACTIVATED`, etc.) prevent internal stack trace leakage while providing clear diagnostic telemetry. Password hashes and internal salts are strictly stripped from all API responses.
 
 ### Access Control & Authorization
-- **Authorization** — Role-based access control (Admin / Coordinator / Supervisor / Student) enforced server-side via `requireRole()` plus per-resource ownership checks (projects, assessments, notifications).
+- **Authorization** — Role-based access control (Admin / Coordinator / Supervisor / Student) enforced server-side via `requireRole()` plus per-resource ownership checks (`DBStorage.isSupervisorForProject()` for assessments/progress, student/coordinator checks for notifications, and centralized positive-integer path parameter validation via `parsePositiveIntParam()`).
 - **Single-Team Integrity & Concurrency Guard** — Partial unique database index (`idx_student_group_members_unique_accepted` on `student_group_members(user_id) WHERE status = 'accepted'`) guarantees at the database level that a student can never concurrently belong to multiple accepted teams.
 - **Consolidated Route Authorization & Shadowing Elimination** — User management routes (`POST`, `PATCH`, `DELETE` under `/api/admin/users`) are strictly consolidated into `server/routes/admin.ts` with explicit RBAC checks, eliminating route-shadowing vulnerabilities.
 - **Strict Cohort/Program Isolation** — BCA and MCA topic visibility, team rosters, and proposal catalogs are strictly partitioned; students are isolated to their registered curriculum to prevent cross-cohort data leakage.
@@ -49,7 +49,8 @@ IU-APMP ships with the following protections in place:
 - **Supervisor Mentorship Conflict Prevention & Isolation** — Strict integrity validation on group-to-topic and group-to-supervisor relationships detects and alerts when a team's supervisor is changed without updating project ownership. Dual-action resolution enforces either isolated topic cloning (`PUGID26xxx`) or clean topic ownership migration, maintaining database referential integrity and preventing unauthorized cross-supervisor data access.
 
 ### Network & Infrastructure Security
-- **Rate Limiting** — `express-rate-limit` on `/api/login` and `/api/register`.
+- **Rate Limiting & Payload Bounds** — `express-rate-limit` on `/api/login` and `/api/register` (30 failed attempts / 15 min window with `skipSuccessfulRequests`), plus explicit `express.json` (`25mb`) and `express.urlencoded` (`2mb`) body size caps.
+- **Session Secret & Log Hygiene** — Centralized `getSessionSecret()` strictly requires `SESSION_SECRET` in production without hardcoded fallback literals and generates an ephemeral per-process secret in local development; API request logs omit full JSON response PII payloads.
 - **Security Headers & Network Hardening** — Helmet middleware with intranet/LAN-calibrated cross-origin policies, private caching headers on sensitive endpoints, and host adapter binding (`0.0.0.0`).
 - **Session-Authenticated WebSockets** — Real-time notification sockets validate the signed session cookie server-side; identity cannot be spoofed via query parameters.
 

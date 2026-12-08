@@ -2,7 +2,7 @@ import { Router, Request, Response } from "express";
 import { DBStorage } from "../db-storage";
 import { UserRole } from "@shared/schema";
 import { requireRole } from "../auth";
-import { isAuthenticatedRequest } from "./utils";
+import { isAuthenticatedRequest, parsePositiveIntParam } from "./utils";
 
 export function registerGroupRoutes(router: Router, storage: DBStorage) {
     // Create a new student group
@@ -36,13 +36,24 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
                 }
             }
 
+            // Normalize and deduplicate invited enrollment numbers; exclude creator's own enrollment if sent
+            const rawEnrollments = Array.isArray(enrollmentNumbers) ? enrollmentNumbers : [];
+            const creatorEnrollment = isStudent ? (req.user as any).enrollmentNumber?.trim() : undefined;
+            const cleanedEnrollments = Array.from(
+                new Set(
+                    rawEnrollments
+                        .map((e: unknown) => String(e ?? "").trim())
+                        .filter((e: string) => e.length > 0 && (!creatorEnrollment || e !== creatorEnrollment))
+                )
+            );
+
             // If created by a student, they are part of the team
-            const totalSize = enrollmentNumbers.length + (isStudent ? 1 : 0);
+            const totalSize = cleanedEnrollments.length + (isStudent ? 1 : 0);
 
             let teamCourse = (req.user as any).course;
 
             const students = await Promise.all(
-                enrollmentNumbers.map(async (enrollmentNumber: string) => {
+                cleanedEnrollments.map(async (enrollmentNumber: string) => {
                     const student = await storage.getUserByEnrollmentNumber(enrollmentNumber);
                     if (!student || student.role !== UserRole.STUDENT) {
                         throw new Error(`Invalid student enrollment number: ${enrollmentNumber}`);
@@ -97,7 +108,7 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
                 supervisorId: parsedSupervisorId,
                 maxSize,
                 course: teamCourse
-            } as any, req.user.id, enrollmentNumbers, !isStudent);
+            } as any, req.user.id, cleanedEnrollments, !isStudent);
 
             res.status(201).json(group);
         } catch (error) {
@@ -116,7 +127,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const groupId = parseInt(req.params.groupId);
+            const groupId = parsePositiveIntParam(req.params.groupId);
+            if (!groupId) return res.status(400).json({ message: "Invalid team ID" });
             const { enrollmentNumbers } = req.body;
 
             const group = await storage.getGroup(groupId);
@@ -194,7 +206,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         if (!isAuthenticatedRequest(req)) {
             return res.status(401).json({ message: "Unauthorized" });
         }
-        const groupId = parseInt(req.params.groupId);
+        const groupId = parsePositiveIntParam(req.params.groupId);
+        if (!groupId) return res.status(400).json({ message: "Invalid group ID" });
         const success = await storage.acceptGroupInvite(req.user.id, groupId);
         if (success) {
             res.sendStatus(200);
@@ -208,7 +221,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         if (!isAuthenticatedRequest(req)) {
             return res.status(401).json({ message: "Unauthorized" });
         }
-        const groupId = parseInt(req.params.groupId);
+        const groupId = parsePositiveIntParam(req.params.groupId);
+        if (!groupId) return res.status(400).json({ message: "Invalid group ID" });
         const success = await storage.rejectGroupInvite(req.user.id, groupId);
         if (success) {
             res.sendStatus(200);
@@ -324,7 +338,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const groupId = parseInt(req.params.groupId);
+            const groupId = parsePositiveIntParam(req.params.groupId);
+            if (!groupId) return res.status(400).json({ message: "Invalid group ID" });
             const { supervisorId } = req.body;
 
             // Validate the group exists
@@ -462,7 +477,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const groupId = parseInt(req.params.groupId);
+            const groupId = parsePositiveIntParam(req.params.groupId);
+            if (!groupId) return res.status(400).json({ message: "Invalid team ID" });
             const { topicId, updateSupervisor } = req.body;
 
             if (!topicId) {
@@ -500,8 +516,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const groupId = parseInt(req.params.groupId);
-            if (isNaN(groupId)) {
+            const groupId = parsePositiveIntParam(req.params.groupId);
+            if (!groupId) {
                 return res.status(400).json({ message: "Invalid team ID" });
             }
 
@@ -520,7 +536,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const groupId = parseInt(req.params.groupId);
+            const groupId = parsePositiveIntParam(req.params.groupId);
+            if (!groupId) return res.status(400).json({ message: "Invalid team ID" });
             const { name, description, course } = req.body;
 
             const group = await storage.getGroup(groupId);
@@ -541,8 +558,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const groupId = parseInt(req.params.groupId);
-            if (isNaN(groupId)) {
+            const groupId = parsePositiveIntParam(req.params.groupId);
+            if (!groupId) {
                 return res.status(400).json({ message: "Invalid team ID" });
             }
 
@@ -573,8 +590,9 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const groupId = parseInt(req.params.groupId);
-            const userId = parseInt(req.params.userId);
+            const groupId = parsePositiveIntParam(req.params.groupId);
+            const userId = parsePositiveIntParam(req.params.userId);
+            if (!groupId || !userId) return res.status(400).json({ message: "Invalid team or user ID" });
 
             const group = await storage.getGroup(groupId);
             if (!group) return res.status(404).json({ message: "Team not found" });
@@ -607,7 +625,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const groupId = parseInt(req.params.groupId);
+            const groupId = parsePositiveIntParam(req.params.groupId);
+            if (!groupId) return res.status(400).json({ message: "Invalid team ID" });
             const { enrollmentNumber, userId } = req.body;
 
             const group = await storage.getGroup(groupId);

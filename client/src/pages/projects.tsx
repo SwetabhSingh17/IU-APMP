@@ -149,11 +149,13 @@ export default function Projects() {
     enabled: !!user && (user.role === UserRole.COORDINATOR || user.role === UserRole.ADMIN)
   });
 
-  // Define form schema with additional validation
-  const topicFormSchema = insertProjectTopicSchema.extend({
+  // Define form schema aligned with POST /api/topics
+  const topicFormSchema = insertProjectTopicSchema.omit({ submittedById: true }).extend({
+    title: z.string().min(1, "Topic title is required"),
     technology: z.string().min(1, "Technology is required"),
-    submittedById: z.number(),
-    estimatedComplexity: z.number().min(1, "Estimated complexity is required")
+    projectType: z.string().min(1, "Project type is required"),
+    course: z.enum(["BCA", "MCA"], { required_error: "Course is required" }),
+    estimatedComplexity: z.enum(["Easy", "Medium", "Hard"]).default("Medium"),
   });
 
   type ITopicFormValues = z.infer<typeof topicFormSchema>;
@@ -164,8 +166,9 @@ export default function Projects() {
       title: "",
       description: "",
       technology: "",
-      submittedById: user?.id || 0,
-      estimatedComplexity: 1
+      projectType: "",
+      course: courseFilter === "MCA" ? "MCA" : "BCA",
+      estimatedComplexity: "Medium",
     }
   });
 
@@ -966,13 +969,7 @@ export default function Projects() {
       <div className="bg-background/95 backdrop-blur-sm rounded-lg">
         <Form {...form}>
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              console.log("Form submit event triggered");
-              const values = form.getValues();
-              console.log("Form values:", values);
-              submitTopicMutation.mutate(values);
-            }}
+            onSubmit={form.handleSubmit((values) => submitTopicMutation.mutate(values))}
             className="space-y-4"
           >
             <FormField
@@ -1021,26 +1018,67 @@ export default function Projects() {
                 </FormItem>
               )}
             />
+
             <FormField
               control={form.control}
-              name="estimatedComplexity"
+              name="projectType"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Estimated Complexity (1-5)</FormLabel>
+                  <FormLabel>Project Type</FormLabel>
                   <FormControl>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={5}
-                      placeholder="Enter complexity (1-5)"
-                      {...field}
-                      onChange={(e) => field.onChange(parseInt(e.target.value))}
-                    />
+                    <Input placeholder="e.g., Web Application, Mobile App, Data Science" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="course"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Target Course</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select course" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="BCA">BCA</SelectItem>
+                        <SelectItem value="MCA">MCA</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="estimatedComplexity"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Estimated Complexity</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select complexity" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Easy">Easy</SelectItem>
+                        <SelectItem value="Medium">Medium</SelectItem>
+                        <SelectItem value="Hard">Hard</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             <div className="flex justify-end space-x-3 pt-4">
               <Button

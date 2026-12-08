@@ -547,7 +547,7 @@ export default function ApproveTopics() {
                         ))
                       ) : (
                         <TableRow>
-                          <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                          <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                             {searchQuery
                               ? "No pending topics match your filters"
                               : "No pending topics to approve"}
@@ -656,7 +656,7 @@ export default function ApproveTopics() {
                         ))
                       ) : (
                         <TableRow>
-                          <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                             {searchQuery
                               ? "No approved topics match your filters"
                               : "No approved topics yet"}
@@ -765,7 +765,7 @@ export default function ApproveTopics() {
                         ))
                       ) : (
                         <TableRow>
-                          <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                             {searchQuery
                               ? "No rejected topics match your filters"
                               : "No rejected topics"}

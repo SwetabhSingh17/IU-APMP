@@ -17,7 +17,7 @@ import {
     DialogTrigger,
     DialogFooter,
 } from "@/components/ui/dialog";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { UserRole } from "@shared/schema";
 import { useLocation } from "wouter";
 
@@ -46,12 +46,6 @@ export default function SystemManagement() {
     const { toast } = useToast();
     const [_, setLocation] = useLocation();
     const fileInputRef = useRef<HTMLInputElement>(null);
-
-    // Redirect if not admin
-    if (user && user.role !== UserRole.ADMIN) {
-        setLocation("/");
-        return <></>;
-    }
 
     // Admin Reset State
     const [resetDialogOpen, setResetDialogOpen] = useState(false);
@@ -129,7 +123,7 @@ export default function SystemManagement() {
                     fileSizeKB: `${sizeKB} KB`,
                     isZip: true,
                     portalName: metadata?.portalName || "IU-APMP Archive",
-                    version: metadata?.version || "2.3.2",
+                    version: metadata?.version || "2.3.3",
                     timestamp: metadata?.exportedAt || "N/A",
                     recordCounts
                 });
@@ -153,7 +147,7 @@ export default function SystemManagement() {
                     fileSizeKB: `${sizeKB} KB`,
                     isZip: false,
                     portalName: metadata.portalName || "IU-APMP JSON Backup",
-                    version: metadata.version || "2.3.2",
+                    version: metadata.version || "2.3.3",
                     timestamp: metadata.exportedAt || data.timestamp || "N/A",
                     recordCounts
                 });
@@ -380,6 +374,17 @@ export default function SystemManagement() {
             });
         }
     });
+
+    // Redirect non-admin users cleanly via effect (preserving React Rules of Hooks)
+    useEffect(() => {
+        if (user && user.role !== UserRole.ADMIN) {
+            setLocation("/");
+        }
+    }, [user, setLocation]);
+
+    if (user && user.role !== UserRole.ADMIN) {
+        return null;
+    }
 
     return (
         <MainLayout>

@@ -1,12 +1,12 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v2.3.2",
+  "milestone": "v2.3.3",
   "phases": [
     {
       "number": "1",
       "name": "Backup & Restore Integrity",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "number": "2",
@@ -16,12 +16,12 @@
     {
       "number": "3",
       "name": "Live Activity & Audit Trail",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "number": "4",
       "name": "Architecture Modularity & Clean Services",
-      "status": "pending"
+      "status": "in_progress"
     }
   ],
   "next": {

@@ -50,11 +50,12 @@ export default function Topics() {
     enabled: !!user && user.role === UserRole.SUPERVISOR
   });
 
-  // Form schema
-  const topicFormSchema = insertProjectTopicSchema.extend({
+  // Form schema (server assigns submittedById from authenticated session)
+  const topicFormSchema = insertProjectTopicSchema.omit({ submittedById: true }).extend({
+    title: z.string().min(1, "Topic title is required"),
     technology: z.string().min(1, "Technology is required"),
     projectType: z.string().min(1, "Project Type is required"),
-    submittedById: z.number(),
+    course: z.enum(["BCA", "MCA"], { required_error: "Course is required" }),
   });
 
   type TopicFormValues = z.infer<typeof topicFormSchema>;
@@ -67,7 +68,6 @@ export default function Topics() {
       technology: "",
       projectType: "",
       course: "BCA",
-      submittedById: user?.id || 0,
     }
   });
 
@@ -79,7 +79,6 @@ export default function Topics() {
       technology: "",
       projectType: "",
       course: "BCA",
-      submittedById: user?.id || 0,
     }
   });
 
@@ -207,11 +206,10 @@ export default function Topics() {
         description: selectedTopic.description,
         technology: selectedTopic.technology,
         projectType: selectedTopic.projectType,
-        course: selectedTopic.course || "BCA",
-        submittedById: user?.id || 0,
+        course: (selectedTopic.course === "MCA" ? "MCA" : "BCA"),
       });
     }
-  }, [selectedTopic, editForm, user?.id]);
+  }, [selectedTopic, editForm]);
 
   // Filter topics by status
   const pendingTopics = myTopics.filter(topic => topic.status === "pending");
@@ -328,13 +326,7 @@ export default function Topics() {
       >
         <Form {...form}>
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              console.log("Form submit event triggered");
-              const values = form.getValues();
-              console.log("Form values:", values);
-              submitTopicMutation.mutate(values);
-            }}
+            onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-4"
           >
             <FormField
@@ -494,15 +486,11 @@ export default function Topics() {
       >
         <Form {...editForm}>
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              console.log("Edit form submit event triggered");
-              const values = editForm.getValues();
-              console.log("Edit form values:", values);
+            onSubmit={editForm.handleSubmit((values) => {
               if (selectedTopic) {
-                updateTopicMutation.mutate(values);
+                onEditSubmit(values);
               }
-            }}
+            })}
             className="space-y-4"
           >
             <FormField

@@ -1,7 +1,8 @@
 # Version History
 
 ## 📋 Table of Contents
-- [Version 2.3.2 (Current)](#version-232-current)
+- [Version 2.3.3 (Current)](#version-233-current)
+- [Version 2.3.2](#version-232)
 - [Version 2.3.1](#version-231)
 - [Version 2.3.0](#version-230)
 - [Version 2.2.0](#version-220)
@@ -36,7 +37,30 @@
 
 ---
 
-## Version 2.3.2 (Current)
+## Version 2.3.3 (Current)
+### End-to-End Bugfix Sweep, Backup Schema Parity, Concurrency Locks & Security Hardening
+1. **Supervisor Evaluation & Project Authorization Alignment** —
+   - **Evaluation Submission & Score Hydration**: Aligned `client/src/pages/supervisor-evaluations.tsx` to `POST /api/projects/:id/assess` with `{ score, feedback }` and enriched `DBStorage.getAllProjects()` (`server/db-storage.ts`) with the latest `project_assessments` score/marks and feedback.
+   - **Shared Project Supervisor Authorization**: Added `DBStorage.isSupervisorForProject()` so reassigned group supervisors (`student_groups.supervisor_id`) as well as topic authors can view/submit assessments and update progress across `server/routes/projects.ts`.
+   - **Supervisor Profile Update Route Fix**: Fixed `updateSupervisorMutation` in `client/src/pages/supervisor-management.tsx` to call `PATCH /api/admin/users/${userId}`.
+2. **Topic Submission, MCA Team Approvals & Atomic PUGID Concurrency Locks** —
+   - **Supervisor Topic Modal Repair**: Added required `course`, `projectType`, and string `estimatedComplexity` (`Easy` | `Medium` | `Hard`) fields to `client/src/pages/projects.tsx`, routed form submissions on `/projects` and `/topics` through `form.handleSubmit(...)`, and persisted `estimatedComplexity` in `POST /api/topics`.
+   - **MCA Team Auto-Allotment & PUGID Safety**: Removed the `isDeleted = false` filter from `getNextTopicCode()` so soft-deleted topic codes are never reused; serialized `createDirectProjectTopic()`, `approveProjectTopic()`, `bulkUploadProjectTopics()`, and `selectProjectTopic()` inside PostgreSQL transactions with `pg_advisory_xact_lock`; and assigned `studentProjects` to all accepted team members on MCA topic approval.
+3. **Backup & Restore Schema Parity (`user_notification_preferences` Coverage)** —
+   - Fixed `importData()` row mappers for `project_assessments` (`score`), `project_milestones` (`status`, non-null `description`), and `notifications` to match `shared/schema.ts` while retaining legacy fallback decoding.
+   - Added `user_notification_preferences` across `exportData()`, `generateSqlDump()`, `createFullBackupPackage()`, `parseBackupPayload()`, `importData()`, `syncSequences()`, and `resetDatabase()`.
+4. **Live Dashboard Activity Feed, Student Teams & Report Consistency** —
+   - Fixed Dashboard average progress field (`averageProgress`), replaced mock entries in `GET /api/activities` with database-backed `DBStorage.getRecentActivities()`, and added course filtering + real department aggregation to `getDepartmentStats(course?)`.
+   - Updated `client/src/pages/student-groups.tsx` and `server/routes/groups.ts` for course-aware team sizing (BCA 2–5, MCA 1–2), eliminated enrollment double-counting, and restricted admin-only group queries away from students.
+   - Fixed Change Topic modal fields (`topicCode`/`projectType`) in `manage-project.tsx`, restored `mobile` projection in `getEnrollmentConflicts()`, and prioritized `studentGroup.supervisorId` across Sheet 2/6 of `generateUniversityExcelReport()` and `GET /api/reports/projects/:id`.
+5. **Security Hardening, Input Validation & UI Stability** —
+   - Added `parsePositiveIntParam()` validation on numeric path parameters across `topics.ts`, `groups.ts`, `projects.ts`, `admin.ts`, and `notifications.ts`, plus Zod validation on `PUT /api/profile`.
+   - Removed hardcoded session secret fallbacks by enforcing `getSessionSecret()` (requiring `SESSION_SECRET` in production), tightened `authLimiter` (`max: 30`, `skipSuccessfulRequests: true`), bounded `express.json`/`urlencoded` payload sizes, redacted full JSON response body dumps from request logs in `server/index.ts`, and removed dead `httpServer` instantiation from `server/routes/index.ts`.
+   - Fixed React Rules of Hooks ordering in `system-management.tsx`, table empty-row `colSpan` counts in `approve-topics.tsx`, `profileForm` reset sync in `settings.tsx`, prefix cache invalidation in `manage-members-dialog.tsx`, and WebSocket reconnect cleanup in `use-notifications.tsx`.
+
+---
+
+## Version 2.3.2
 ### Excel Faculty EmpID Ordering, Dual-Membership Guard, Mobile Backfill & User Status Live Telemetry
 1. **Institutional Excel Export Faculty Supervisors Ordering by EmpID** —
    - **EmpID Alphanumeric Ordering**: Reordered Sheet 3 ("Faculty Supervisors") in `generateUniversityExcelReport()` (`server/db-storage.ts`) using natural/alphanumeric ascending sort on `empId` (`F00039`, `F00124`, `F00157`, etc.).

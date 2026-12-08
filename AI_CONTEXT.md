@@ -139,6 +139,11 @@ APMS is a comprehensive web-based project management system for educational inst
     - Students tab displays accurate, real-time status badges (`Active` with green badge and topic tooltip, `Completed` with blue badge, or `No Project` with gray badge).
     - Supervisors display live approved topic counts.
 
+29. **Live Activity Feed, Transactional Integrity & Schema Parity (v2.3.3)**:
+    - `GET /api/activities` queries live departmental events (`DBStorage.getRecentActivities()`) rendered directly on the Dashboard alongside `averageProgress` metrics and course-filtered `getDepartmentStats()`.
+    - Topic selection (`POST /api/projects` via `selectProjectTopic()`), direct creation, approval, and bulk uploads serialize `PUGID26xxx` assignment with PostgreSQL transactions and `pg_advisory_xact_lock`, preventing concurrent allotments or soft-deleted PUGID reuse.
+    - Backup export/import (`server/db-storage.ts`) covers `user_notification_preferences` alongside the 8 core tables with schema-aligned `score`/`status` mappers; supervisor assessment/progress routes enforce unified `isSupervisorForProject()` checks.
+
 ---
 
 ## 2. Technology Stack
@@ -211,6 +216,7 @@ The application relies on several core tables defined in `shared/schema.ts`:
 - **project_assessments**: Grades and feedback provided by supervisor.
 - **project_milestones**: Distinct checkpoints for student projects.
 - **notifications**: In-app notifications for users.
+- **user_notification_preferences**: Per-user notification opt-in flags (`emailNotifications`, `projectUpdates`, `deadlineReminders`, `systemAnnouncements`).
 - **sessions**: Session storage for `express-session`.
 
 ---

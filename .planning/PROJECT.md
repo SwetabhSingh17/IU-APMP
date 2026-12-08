@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Integral University Academic Project Management Portal (IU-APMP v2.3.2) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
+Integral University Academic Project Management Portal (IU-APMP v2.3.3) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
 
 ## Core Value
 
@@ -34,11 +34,12 @@ Streamline and govern the academic project lifecycle with strict course isolatio
 - ✓ **DUAL-MEMBERSHIP-GUARD**: Partial unique PostgreSQL index `idx_student_group_members_unique_accepted` preventing concurrent accepted team memberships and resolving circular conflict loops — validated (v2.3.2)
 - ✓ **STUDENT-MOBILE-PROVISIONING**: 100% verified student mobile number population from official CA321 Excel roster without data loss — validated (v2.3.2)
 - ✓ **USER-STATUS-TELEMETRY**: Enriched relational query joining accepted group members, active student projects, and allotted topics to render live status badges and supervisor topic counts — validated (v2.3.2)
+- ✓ **ACTIVITY-FEED**: Dynamic database-backed `GET /api/activities` event stream and Dashboard progress/activity parity — validated (v2.3.3)
+- ✓ **SECURITY-SCHEMA-PARITY**: Evaluation/topic modal alignment, backup `user_notification_preferences` parity, production `SESSION_SECRET` enforcement, advisory topic locking, and path param validation — validated (v2.3.3)
 
 ### Future Goals (Next Milestones)
 
 - [ ] **SERVER-SEC-REG**: Enforce server-side registration closure toggle in `/api/register` matching the client-side overlay — from Fixes_required.md
-- [ ] **ACTIVITY-FEED**: Replace static mock activity list in `GET /api/activities` with dynamic database events — from Fixes_required.md
 - [ ] **INPUT-SANITIZATION**: Add server-side HTML/XSS sanitization on user-submitted text fields (topic descriptions, feedback) — from Fixes_required.md
 - [ ] **CONTROLLER-MODULARITY**: Extract business logic from Express route handlers into domain services for clean SOLID separation of concerns — from Fixes_required.md
 

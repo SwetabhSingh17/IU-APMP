@@ -1,6 +1,6 @@
 import { Router, Request, Response } from "express";
 import { DBStorage } from "../db-storage";
-import { isAuthenticatedRequest } from "./utils";
+import { isAuthenticatedRequest, parsePositiveIntParam } from "./utils";
 
 /**
  * Persistent notification inbox endpoints.
@@ -32,8 +32,8 @@ export function registerNotificationRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const id = parseInt(req.params.id);
-            if (isNaN(id)) {
+            const id = parsePositiveIntParam(req.params.id);
+            if (!id) {
                 return res.status(400).json({ message: "Invalid notification id" });
             }
 

@@ -36,7 +36,7 @@ interface DashboardStats {
   approvedTopics: number;
   pendingTopics: number;
   unassignedStudents: number;
-  avgProgress: number;
+  averageProgress: number;
   projectPhases: {
     topicSelection: number;
     research: number;
@@ -125,9 +125,14 @@ export default function Dashboard() {
     enabled: !!user && (user.role === UserRole.COORDINATOR || user.role === UserRole.ADMIN)
   });
 
-  const { data: activities, isLoading: isLoadingActivities } = useQuery({
-    queryKey: ["/api/activities"],
-    enabled: !!user
+  const { data: activities = [], isLoading: isLoadingActivities } = useQuery<{
+    id: string;
+    type: string;
+    message: string;
+    timestamp: string;
+  }[]>({
+    queryKey: [`/api/activities${getCourseQuery() ? `?${getCourseQuery()}` : ''}`],
+    enabled: !!user && user.role !== UserRole.STUDENT
   });
 
   const handleTopicAction = async (topicId: number, action: 'approve' | 'reject') => {
@@ -468,7 +473,7 @@ export default function Dashboard() {
               />
               <StatsCard
                 title="Average Progress"
-                value={`${stats?.avgProgress || 0}%`}
+                value={`${stats?.averageProgress || 0}%`}
                 icon={<Clock className="w-6 h-6 text-accent" />}
                 iconBgColor="bg-accent/10"
                 borderColor="accent"
@@ -613,15 +618,51 @@ export default function Dashboard() {
 
         {/* Two-column layout for bottom section */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Project Status Overview - Existing code remains... */}
-          <Card className="lg:col-span-2">
+          {/* Project Status Overview */}
+          <Card>
             <CardHeader className="pb-3 border-b border-border">
               <CardTitle className="text-lg font-semibold">Project Status Overview</CardTitle>
             </CardHeader>
             <CardContent className="p-4">
-                <Progress3D stats={stats?.projectPhases as any} />
+              <Progress3D stats={stats?.projectPhases as any} />
+            </CardContent>
+          </Card>
 
-
+          {/* Recent Activity Feed */}
+          <Card>
+            <CardHeader className="pb-3 border-b border-border">
+              <CardTitle className="text-lg font-semibold">Recent Activity</CardTitle>
+            </CardHeader>
+            <CardContent className="p-4">
+              {isLoadingActivities ? (
+                <div className="space-y-4">
+                  {Array(4).fill(0).map((_, i) => (
+                    <div key={i} className="flex items-start space-x-3">
+                      <Skeleton className="h-9 w-9 rounded-full shrink-0" />
+                      <div className="space-y-2 flex-1">
+                        <Skeleton className="h-4 w-3/4" />
+                        <Skeleton className="h-3 w-1/3" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : activities.length > 0 ? (
+                <div className="space-y-4 max-h-80 overflow-y-auto pr-1">
+                  {activities.map((activity) => (
+                    <ActivityItem
+                      key={activity.id}
+                      icon={getActivityIcon(activity.type)}
+                      iconBgColor={getActivityIconBgColor(activity.type)}
+                      message={activity.message}
+                      timestamp={activity.timestamp}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  No recent activity recorded yet.
+                </p>
+              )}
             </CardContent>
           </Card>
         </div>

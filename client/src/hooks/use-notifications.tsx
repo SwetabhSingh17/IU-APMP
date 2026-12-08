@@ -7,9 +7,18 @@ export function useNotifications() {
   const { user } = useAuth();
   const { toast } = useToast();
   const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+
+  const userId = user?.id;
 
   useEffect(() => {
-    if (!user) {
+    if (!userId) {
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
@@ -17,11 +26,15 @@ export function useNotifications() {
       return;
     }
 
+    let isDisposed = false;
+
     const connectWebSocket = () => {
-      // Connect to the WebSocket endpoint on the same host
+      if (isDisposed) return;
+
+      // Session identity is resolved server-side from the signed connect.sid cookie
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const wsUrl = `${protocol}//${window.location.host}/ws?userId=${user.id}`;
-      
+      const wsUrl = `${protocol}//${window.location.host}/ws`;
+
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
@@ -29,13 +42,11 @@ export function useNotifications() {
         try {
           const data = JSON.parse(event.data);
           if (data.type === "NOTIFICATION") {
-            // Trigger toast (notification blob)
-            toast({
+            toastRef.current({
               title: data.data.title,
               description: data.data.message,
             });
 
-            // Invalidate the notifications cache so the notification section updates instantly
             queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
           }
         } catch (error) {
@@ -44,9 +55,9 @@ export function useNotifications() {
       };
 
       ws.onclose = () => {
-        // Simple reconnect logic
-        setTimeout(() => {
-          if (user && wsRef.current === ws) {
+        if (isDisposed || wsRef.current !== ws) return;
+        reconnectTimerRef.current = setTimeout(() => {
+          if (!isDisposed && wsRef.current === ws) {
             connectWebSocket();
           }
         }, 3000);
@@ -56,10 +67,15 @@ export function useNotifications() {
     connectWebSocket();
 
     return () => {
+      isDisposed = true;
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
       }
     };
-  }, [user, toast]);
+  }, [userId]);
 }

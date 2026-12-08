@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.3.2-blue.svg" alt="Version 2.3.2" />
+  <img src="https://img.shields.io/badge/version-2.3.3-blue.svg" alt="Version 2.3.3" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/React_18-61DAFB?logo=react&logoColor=black" alt="React" />
   <img src="https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white" alt="Vite" />
@@ -69,7 +69,7 @@
 - **First-Login Security Enforcement** — Students and faculty supervisors onboarded via Excel or default password reset receive temporary initial passwords matching their identifier; upon first login, a non-dismissible modal and backend security interceptor enforce a mandatory password change before granting system access.
 - **Institutional Branding & Registration Gate** — Features the official Department logo, university typography headers, creator attributions, and a registration closed overlay on the authentication page (`IS_REGISTRATION_OPEN = false`).
 - **Academic Profile Management & Designation RBAC** — Profile settings displays the supervisor's designation directly beneath their name. Faculty can update personal prefixes, name details, email, and mobile, while academic designation remains protected and immutable except by authorized administrators.
-- **Complete A-Z Backup & Archive Export (.zip)** — One-click backup extracting 100% of portal state across all 8 database tables (`student_groups`, `users`, `student_group_members`, `project_topics`, `student_projects`, `project_assessments`, `project_milestones`, `notifications`), individual per-table JSONs, consolidated full dump, integrity manifest, and SQL emergency recovery scripts with automatic server-side retention in `database/backups/`.
+- **Complete A-Z Backup & Archive Export (.zip)** — One-click backup extracting 100% of portal state across all core tables (`student_groups`, `users`, `student_group_members`, `project_topics`, `student_projects`, `project_assessments`, `project_milestones`, `notifications`, and `user_notification_preferences`), individual per-table JSONs, consolidated full dump, integrity manifest, and SQL emergency recovery scripts with automatic server-side retention in `database/backups/`.
 - **High-Fidelity Topological Restore Engine** — Restores the portal replicating original state exactly in strict foreign key dependency order with atomic transaction protection (`db.transaction`), PostgreSQL sequence synchronization (`setval`), session retention, and automatic pre-restore safety snapshots.
 - **Official Multi-Page University Excel Report (.xlsx)** — Generates an official 8-sheet master workbook (Overview KPIs, Student Details with natural TeamID cohort ordering and vertically merged team cells, Faculty Supervisors sorted in natural alphanumeric order by EmpID with sequential numbering, Project Teams, Topics Catalog, Student Allocations, Assessments & Marks, Milestones & Deadlines) for departmental and university administrative use.
 - **System Management Console Upgrade** — Interactive console with pre-flight file inspection (badges, timestamp, record count previews), live progress bar, stage indicator, event logs, and in-dialog error diagnosis.

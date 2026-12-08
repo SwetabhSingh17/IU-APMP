@@ -85,6 +85,18 @@ export default function Settings() {
     },
   });
 
+  useEffect(() => {
+    if (user) {
+      profileForm.reset({
+        prefix: (user as any)?.prefix || "",
+        firstName: user.firstName || "",
+        lastName: user.lastName || "",
+        email: user.email || "",
+        mobile: (user as any)?.mobile || "",
+      });
+    }
+  }, [user, profileForm]);
+
   const passwordForm = useForm<PasswordFormValues>({
     resolver: zodResolver(passwordFormSchema),
     defaultValues: {

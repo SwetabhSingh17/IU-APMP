@@ -71,7 +71,7 @@ async function verifyBackupAndExcelExport() {
         "Metadata contains IU-APMP portal branding",
         exportResult.metadata?.portalName
     );
-    assert(exportResult.metadata?.version === "2.3.2", "Metadata contains version = '2.3.2'");
+    assert(exportResult.metadata?.version === "2.3.3", "Metadata contains version = '2.3.3'");
     assert(exportResult.metadata?.exportedAt !== undefined, "Metadata contains exportedAt timestamp");
 
     const recordCounts = exportResult.metadata?.recordCounts || {};
