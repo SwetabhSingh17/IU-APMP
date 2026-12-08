@@ -1,7 +1,7 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v2.3.3",
+  "milestone": "v2.4.0",
   "phases": [
     {
       "number": "1",
@@ -29,5 +29,5 @@
     "label": "Advance to the next step (plan phase 1)",
     "reason": "Phase 1 of 4 — needs a plan"
   },
-  "updated_at": "2026-10-06T16:35:39.392Z"
+  "updated_at": "2026-12-08T16:55:26+05:30"
 }

@@ -19,6 +19,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useCourseFilter } from "@/hooks/course-filter-context";
 import { filterBySearchQuery, createSearchDocument } from "@/lib/search-index";
+import { GitHubBadge } from "@/components/github-badge";
 
 interface ProjectWithMilestones extends StudentProject {
   topic: ProjectTopic;
@@ -216,6 +217,15 @@ export default function TrackProgress() {
                             {project.student ? `${project.student.firstName} ${project.student.lastName}` : "Unknown Student"}
                           </p>
                           <p className="text-[11px] text-muted-foreground truncate">{project.student?.email || ""}</p>
+                          <div className="mt-1">
+                            <GitHubBadge
+                              compact
+                              githubUsername={project.student?.githubUsername}
+                              githubProfileUrl={project.student?.githubProfileUrl}
+                              githubRepoUrl={project.student?.githubRepoUrl}
+                              showRepo
+                            />
+                          </div>
                         </div>
                       </div>
                     </TableCell>
@@ -433,6 +443,15 @@ export default function TrackProgress() {
                   {selectedProject.student.firstName} {selectedProject.student.lastName}
                 </p>
                 <p className="text-xs text-muted-foreground">{selectedProject.student.enrollmentNumber || selectedProject.student.email}</p>
+                <div className="pt-1">
+                  <GitHubBadge
+                    githubUsername={selectedProject.student.githubUsername}
+                    githubProfileUrl={selectedProject.student.githubProfileUrl}
+                    githubRepoUrl={selectedProject.student.githubRepoUrl}
+                    showRepo
+                    showMissing
+                  />
+                </div>
               </div>
 
               <div className="p-3 rounded-lg border bg-muted/20 space-y-1">

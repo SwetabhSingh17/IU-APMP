@@ -23,6 +23,7 @@ import { useToast } from "@/hooks/use-toast";
 import { z } from "zod";
 import { useCourseFilter } from "@/hooks/course-filter-context";
 import { filterBySearchQuery, createSearchDocument } from "@/lib/search-index";
+import { GitHubBadge } from "@/components/github-badge";
 
 // Helper functions for displaying user roles 
 function getRoleBadgeClasses(role: string): string {
@@ -68,6 +69,10 @@ interface UserData {
   designation?: string | null;
   mobile?: string | null;
   department?: string | null;
+  githubUsername?: string | null;
+  githubProfileUrl?: string | null;
+  githubRepoUrl?: string | null;
+  githubEmail?: string | null;
   topicsCount?: number;
   projectStatus?: string | null;
   topicCode?: string | null;
@@ -357,6 +362,8 @@ export default function UserManagement() {
       enrollmentNumber: user.enrollmentNumber || null,
       course: user.course || "BCA",
       mobile: user.mobile || "",
+      githubUsername: user.githubUsername || "",
+      githubRepoUrl: user.githubRepoUrl || "",
     });
     setIsEditUserOpen(true);
   };
@@ -384,6 +391,7 @@ export default function UserManagement() {
         item.enrollmentNumber,
         item.empId,
         item.mobile,
+        item.githubUsername,
         (item as any).course,
         item.department,
         item.role
@@ -589,6 +597,13 @@ export default function UserManagement() {
                                     </div>
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       <span>{user.firstName} {user.lastName}</span>
+                                      {user.role === UserRole.STUDENT && (
+                                        <GitHubBadge
+                                          compact
+                                          githubUsername={user.githubUsername}
+                                          githubProfileUrl={user.githubProfileUrl}
+                                        />
+                                      )}
                                       {isConflicted && (
                                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
                                           <AlertTriangle className="h-3 w-3 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -862,6 +877,14 @@ export default function UserManagement() {
                                   </div>
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <span>{user.firstName} {user.lastName}</span>
+                                    <GitHubBadge
+                                      compact
+                                      githubUsername={user.githubUsername}
+                                      githubProfileUrl={user.githubProfileUrl}
+                                      githubRepoUrl={user.githubRepoUrl}
+                                      showRepo
+                                      showMissing
+                                    />
                                     {isConflicted && (
                                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
                                         <AlertTriangle className="h-3 w-3 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -1124,15 +1147,16 @@ export default function UserManagement() {
 
       {/* Add User Dialog */}
       <Dialog open={isAddUserOpen} onOpenChange={setIsAddUserOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
+        <DialogContent className="sm:max-w-md max-h-[85dvh] flex flex-col overflow-hidden p-0">
+          <DialogHeader className="px-6 pt-6 pb-3 border-b shrink-0">
             <DialogTitle>Add New User</DialogTitle>
             <DialogDescription>
               Create a new user account with the appropriate role.
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col flex-1 min-h-0">
+              <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -1309,7 +1333,8 @@ export default function UserManagement() {
                 </>
               )}
 
-              <DialogFooter className="pt-4">
+              </div>
+              <DialogFooter className="px-6 py-4 border-t bg-background/95 backdrop-blur shrink-0">
                 <Button
                   variant="outline"
                   onClick={() => setIsAddUserOpen(false)}
@@ -1331,15 +1356,16 @@ export default function UserManagement() {
 
       {/* Edit User Dialog */}
       <Dialog open={isEditUserOpen} onOpenChange={setIsEditUserOpen}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
+        <DialogContent className="sm:max-w-[520px] max-h-[85dvh] flex flex-col overflow-hidden p-0">
+          <DialogHeader className="px-6 pt-6 pb-3 border-b shrink-0">
             <DialogTitle>Edit User</DialogTitle>
             <DialogDescription>
               Update user information. Leave password fields empty to keep the current password.
             </DialogDescription>
           </DialogHeader>
           <Form {...editForm}>
-            <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-4">
+            <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="flex flex-col flex-1 min-h-0">
+              <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4 space-y-4">
               <FormField
                 control={editForm.control}
                 name="username"
@@ -1477,6 +1503,34 @@ export default function UserManagement() {
                       </FormItem>
                     )}
                   />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <FormField
+                      control={editForm.control}
+                      name="githubUsername"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>GitHub Username</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. octocat" className="font-mono" {...field} value={field.value || ''} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editForm.control}
+                      name="githubRepoUrl"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Project Repo URL</FormLabel>
+                          <FormControl>
+                            <Input placeholder="https://github.com/user/repo" className="font-mono text-xs" {...field} value={field.value || ''} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                 </>
               )}
 
@@ -1545,7 +1599,15 @@ export default function UserManagement() {
                 </div>
               </div>
 
-              <DialogFooter>
+              </div>
+              <DialogFooter className="px-6 py-4 border-t bg-background/95 backdrop-blur shrink-0 gap-2 sm:gap-2">
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => setIsEditUserOpen(false)}
+                >
+                  Cancel
+                </Button>
                 <Button type="submit" disabled={updateUserMutation.isPending}>
                   {updateUserMutation.isPending ? "Saving..." : "Save Changes"}
                 </Button>

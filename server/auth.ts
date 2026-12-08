@@ -6,7 +6,8 @@ import { rateLimit } from "express-rate-limit";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { DBStorage } from "./db-storage";
-import { User as SelectUser, UserRole } from "@shared/schema";
+import { User as SelectUser, UserRole, normalizeGithubProfile } from "@shared/schema";
+import { z } from "zod";
 
 /**
  * Rate limiter for authentication endpoints (login, register).
@@ -333,6 +334,41 @@ export function setupAuth(app: Express, storage: DBStorage) {
       const { password, ...userWithoutPassword } = user;
       res.status(200).json(userWithoutPassword);
     } catch (error) {
+      next(error);
+    }
+  });
+
+  // Update own GitHub profile details
+  app.patch("/api/user/github-profile", async (req, res, next) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    try {
+      const normalized = normalizeGithubProfile({
+        githubUsername: req.body?.githubUsername,
+        githubProfileUrl: req.body?.githubProfileUrl,
+        githubRepoUrl: req.body?.githubRepoUrl,
+        githubEmail: req.body?.githubEmail,
+      });
+
+      const user = await storage.updateUser(req.user.id, {
+        ...normalized,
+        githubUpdatedAt: new Date(),
+      });
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const { password, ...userWithoutPassword } = user;
+      res.status(200).json(userWithoutPassword);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({
+          message: error.errors[0]?.message || "Invalid GitHub profile details",
+          errors: error.errors,
+        });
+      }
       next(error);
     }
   });

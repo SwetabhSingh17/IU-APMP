@@ -2,6 +2,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { ProjectTopic, StudentProject, User } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
+import { GitHubBadge } from "@/components/github-badge";
 
 type ProjectTableProps = {
   projects: (StudentProject & {
@@ -51,6 +52,15 @@ export default function ProjectTable({ projects, onViewDetails }: ProjectTablePr
                       {project.student.mobile && (
                         <p className="text-[11px] font-mono text-muted-foreground">{project.student.mobile}</p>
                       )}
+                      <div className="mt-1">
+                        <GitHubBadge
+                          compact
+                          githubUsername={project.student.githubUsername}
+                          githubProfileUrl={project.student.githubProfileUrl}
+                          githubRepoUrl={project.student.githubRepoUrl}
+                          showRepo
+                        />
+                      </div>
                     </div>
                   </div>
                 ) : (

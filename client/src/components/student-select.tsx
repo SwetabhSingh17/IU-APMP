@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { UserX } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { GitHubBadge } from "@/components/github-badge";
 
 interface Student {
   id: number;
@@ -13,6 +14,8 @@ interface Student {
   course: string;
   department: string;
   mobile?: string | null;
+  githubUsername?: string | null;
+  githubProfileUrl?: string | null;
 }
 
 interface StudentSelectProps {
@@ -83,8 +86,13 @@ export function StudentSelect({ selectedEnrollments, onChange, courseFilter, max
                     onClick={() => addStudent(student.enrollmentNumber)}
                   >
                     <span>{student.firstName} {student.lastName}</span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <Badge variant="outline">{student.enrollmentNumber}</Badge>
+                      <GitHubBadge
+                        compact
+                        githubUsername={student.githubUsername}
+                        githubProfileUrl={student.githubProfileUrl}
+                      />
                       {student.mobile && (
                         <span className="text-xs text-muted-foreground font-mono">{student.mobile}</span>
                       )}

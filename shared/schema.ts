@@ -57,6 +57,11 @@ export const users = pgTable("users", {
   designation: text("designation"),
   mobile: text("mobile"),
   department: text("department"),
+  githubUsername: text("github_username"),
+  githubProfileUrl: text("github_profile_url"),
+  githubRepoUrl: text("github_repo_url"),
+  githubEmail: text("github_email"),
+  githubUpdatedAt: timestamp("github_updated_at"),
   groupId: integer("group_id").references(() => studentGroups.id),
   forcePasswordReset: boolean("force_password_reset").notNull().default(false),
   isDeleted: boolean("is_deleted").notNull().default(false),
@@ -456,6 +461,83 @@ export interface ITopicOnboardingResult {
   failureRecords: ITopicOnboardingFailureRecord[];
 }
 
+export const GITHUB_USERNAME_REGEX = /^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/;
+
+export function extractGithubUsername(rawInput: string): string {
+  let cleaned = (rawInput || "").trim();
+  cleaned = cleaned.replace(/^https?:\/\/(www\.)?github\.com\//i, "");
+  cleaned = cleaned.replace(/^@+/, "");
+  cleaned = cleaned.split(/[/?#]/)[0]?.trim() || "";
+  return cleaned;
+}
+
+export const githubProfileSchema = z.object({
+  githubUsername: z
+    .string()
+    .trim()
+    .min(1, "GitHub username is required")
+    .transform(extractGithubUsername)
+    .refine(
+      (val) => GITHUB_USERNAME_REGEX.test(val),
+      "Enter a valid GitHub username (1-39 alphanumeric characters or single hyphens, e.g. octocat)"
+    ),
+  githubProfileUrl: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal("")),
+  githubRepoUrl: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (val) => !val || /^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(\/.*)?$/i.test(val),
+      "Repository URL must be a valid GitHub repository link (e.g. https://github.com/username/project)"
+    ),
+  githubEmail: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (val) => !val || z.string().email().safeParse(val).success,
+      "Enter a valid GitHub email address"
+    ),
+});
+
+export type GithubProfileFormValues = z.infer<typeof githubProfileSchema>;
+
+export function normalizeGithubProfile(input: {
+  githubUsername: string;
+  githubProfileUrl?: string | null;
+  githubRepoUrl?: string | null;
+  githubEmail?: string | null;
+}) {
+  const parsed = githubProfileSchema.parse({
+    githubUsername: input.githubUsername,
+    githubProfileUrl: input.githubProfileUrl || "",
+    githubRepoUrl: input.githubRepoUrl || "",
+    githubEmail: input.githubEmail || "",
+  });
+
+  const canonicalProfileUrl = `https://github.com/${parsed.githubUsername}`;
+  let resolvedProfileUrl = canonicalProfileUrl;
+  if (parsed.githubProfileUrl) {
+    const rawUrl = parsed.githubProfileUrl.trim();
+    if (/^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9-]+(\/)?$/i.test(rawUrl)) {
+      resolvedProfileUrl = rawUrl.replace(/\/$/, "");
+    }
+  }
+
+  return {
+    githubUsername: parsed.githubUsername,
+    githubProfileUrl: resolvedProfileUrl,
+    githubRepoUrl: parsed.githubRepoUrl ? parsed.githubRepoUrl.trim() : null,
+    githubEmail: parsed.githubEmail ? parsed.githubEmail.trim() : null,
+  };
+}
+
 export interface IEnrollmentConflictStudent {
   id: number;
   username: string;
@@ -464,6 +546,8 @@ export interface IEnrollmentConflictStudent {
   lastName: string;
   email: string;
   mobile?: string | null;
+  githubUsername?: string | null;
+  githubProfileUrl?: string | null;
   course: string | null;
   groupId: number | null;
   groupName: string | null;

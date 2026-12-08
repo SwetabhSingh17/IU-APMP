@@ -24,6 +24,7 @@ This document outlines suggested architectural, security, and maintenance improv
   - [8. Extended Administrative Capabilities](#8-extended-administrative-capabilities)
   - [9. Frontend Polish](#9-frontend-polish)
 - [✅ Resolved Issues & Release Changelog](#resolved-issues--release-changelog)
+  - [v2.4.0 - Completed & Verified](#v240---completed--verified)
   - [v2.3.3 - Completed](#v233---completed)
   - [v2.3.2 - Completed & Verified](#v232---completed--verified)
   - [v2.3.1 - Completed & Verified](#v231---completed--verified)
@@ -150,6 +151,22 @@ This document outlines suggested architectural, security, and maintenance improv
 ---
 
 ## ✅ Resolved Issues & Release Changelog
+
+### v2.4.0 - Completed & Verified
+
+- [x] **Departmental Student GitHub Profile Collection & Scoped Clickable Display** — **COMPLETED**
+  - **Affected Files:** `shared/schema.ts`, `server/db.ts`, `server/db-storage.ts`, `server/auth.ts`, `server/routes/{users,groups,admin}.ts`, `client/src/components/github-badge.tsx`, `client/src/components/auth/github-profile-modal.tsx`, `client/src/App.tsx`, `client/src/pages/{settings,user-management,team-management,manage-project,supervisor-management,track-progress,supervisor-evaluations,student-groups,projects,dashboard}.tsx`, `client/src/components/{projects/project-table,student-select}.tsx`
+  - **Resolution:** Added student GitHub columns (`github_username`, `github_profile_url`, `github_repo_url`, `github_email`, `github_updated_at`) with idempotent migrations, Zod normalization, mandatory login onboarding prompt for accounts lacking GitHub info, Settings editor (`PATCH /api/user/github-profile`), clickable `<GitHubBadge />` links across all Admin/Coordinator/Student/Supervisor interfaces, and `getSupervisedStudentIds()` scoping so faculty supervisors only inspect student GitHub profiles within their assigned groups/topics.
+
+- [x] **Role-Tailored Live Dashboard Widgets & Privacy-Scoped Activity Feeds** — **COMPLETED**
+  - **Affected Files:** `client/src/pages/dashboard.tsx`, `server/routes/stats.ts`, `server/db-storage.ts`
+  - **Resolution:** Expanded `GET /api/stats` and `GET /api/activities` (`DBStorage.getRecentActivities`) to deliver live, role-tailored metrics and scoped event feeds across **Admin** (student cohorts, faculty bank, active projects, GitHub compliance), **Coordinator** (approvals queue, team allocations, evaluation coverage, cohort health), **Supervisor** (mentored students progress/evaluation table with clickable GitHub links, topic portfolio, picked-first snapshot, mentee-scoped activity), and **Student** (project progress, latest score/feedback, team GitHub roster, privacy-scoped course/own assessment activity), ensuring all card links stay strictly within each role's allowed routes.
+
+- [x] **Supervisor `/projects` Picked-First Sorting & macOS/Safari Scrollable User Modals** — **COMPLETED**
+  - **Affected Files:** `client/src/pages/projects.tsx`, `client/src/components/ui/dialog.tsx`, `client/src/pages/user-management.tsx`
+  - **Resolution:** Updated `filterSupervisorTopics()` to order **Picked** topics first, **Approved / Available** in the middle, and **Pending** at the bottom with accurate badges. Added viewport height + smooth vertical scroll containment on `DialogContent` (`max-h-[90dvh] overflow-y-auto overscroll-contain`) and converted Admin **Add User** / **Edit User** dialogs (`max-h-[85dvh]` flex layout with sticky footer) so **Create User** and **Save Changes** remain accessible on macOS and Safari.
+
+---
 
 ### v2.3.3 - Completed
 

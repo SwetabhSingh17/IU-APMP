@@ -65,6 +65,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useCourseFilter } from "@/hooks/course-filter-context";
 import { filterBySearchQuery, createSearchDocument } from "@/lib/search-index";
+import { GitHubBadge } from "@/components/github-badge";
 import { SupervisorConflictModal } from "@/components/admin/supervisor-conflict-modal";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -85,6 +86,9 @@ export interface ITopicAssignedTeam {
     enrollmentNumber: string;
     email: string;
     mobile?: string | null;
+    githubUsername?: string | null;
+    githubProfileUrl?: string | null;
+    githubRepoUrl?: string | null;
   }>;
   projectStatus: string;
   progress: number;
@@ -119,6 +123,9 @@ export interface IAssignedTeam {
     enrollmentNumber: string;
     email: string;
     mobile?: string | null;
+    githubUsername?: string | null;
+    githubProfileUrl?: string | null;
+    githubRepoUrl?: string | null;
   }>;
   project?: {
     id: number;
@@ -1966,9 +1973,18 @@ export default function SupervisorManagement() {
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                             {team.members.map((m) => (
-                              <div key={m.id} className="p-1.5 rounded bg-muted/40 text-xs flex items-center justify-between">
-                                <span className="font-medium truncate">{m.firstName} {m.lastName}</span>
-                                <span className="font-mono text-[10px] text-muted-foreground">({m.enrollmentNumber})</span>
+                              <div key={m.id} className="p-2 rounded bg-muted/40 text-xs flex items-center justify-between gap-2 flex-wrap">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="font-medium truncate">{m.firstName} {m.lastName}</span>
+                                  <span className="font-mono text-[10px] text-muted-foreground">({m.enrollmentNumber})</span>
+                                </div>
+                                <GitHubBadge
+                                  compact
+                                  githubUsername={m.githubUsername}
+                                  githubProfileUrl={m.githubProfileUrl}
+                                  githubRepoUrl={m.githubRepoUrl}
+                                  showRepo
+                                />
                               </div>
                             ))}
                           </div>

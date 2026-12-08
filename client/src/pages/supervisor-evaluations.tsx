@@ -15,6 +15,7 @@ import Modal from "@/components/ui/modal";
 import { Search, Phone } from "lucide-react";
 import { useCourseFilter } from "@/hooks/course-filter-context";
 import { filterBySearchQuery, createSearchDocument } from "@/lib/search-index";
+import { GitHubBadge } from "@/components/github-badge";
 
 interface StudentProject {
   id: number;
@@ -26,6 +27,9 @@ interface StudentProject {
     department: string;
     enrollmentNumber?: string | null;
     mobile?: string | null;
+    githubUsername?: string | null;
+    githubProfileUrl?: string | null;
+    githubRepoUrl?: string | null;
   };
   topic: {
     id: number;
@@ -231,6 +235,13 @@ export default function SupervisorEvaluations() {
                                   {project.student.mobile}
                                 </span>
                               )}
+                              <GitHubBadge
+                                compact
+                                githubUsername={project.student.githubUsername}
+                                githubProfileUrl={project.student.githubProfileUrl}
+                                githubRepoUrl={project.student.githubRepoUrl}
+                                showRepo
+                              />
                             </div>
                           </div>
                         </TableCell>
@@ -308,6 +319,15 @@ export default function SupervisorEvaluations() {
               <p className="text-sm text-muted-foreground">
                 Progress: {selectedProject.progress}%
               </p>
+              <div className="pt-1.5">
+                <GitHubBadge
+                  githubUsername={selectedProject.student.githubUsername}
+                  githubProfileUrl={selectedProject.student.githubProfileUrl}
+                  githubRepoUrl={selectedProject.student.githubRepoUrl}
+                  showRepo
+                  showMissing
+                />
+              </div>
             </div>
 
             <div className="space-y-2">

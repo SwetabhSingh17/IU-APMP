@@ -1,7 +1,8 @@
 # Version History
 
 ## 📋 Table of Contents
-- [Version 2.3.3 (Current)](#version-233-current)
+- [Version 2.4.0 (Current)](#version-240-current)
+- [Version 2.3.3](#version-233)
 - [Version 2.3.2](#version-232)
 - [Version 2.3.1](#version-231)
 - [Version 2.3.0](#version-230)
@@ -37,7 +38,26 @@
 
 ---
 
-## Version 2.3.3 (Current)
+## Version 2.4.0 (Current)
+### Student GitHub Profile Compliance, Role-Tailored Live Dashboards & UI Enhancements
+1. **Departmental Student GitHub Profile Collection & Role-Scoped Visibility** —
+   - **Schema & Safe Migration**: Added `githubUsername`, `githubProfileUrl`, `githubRepoUrl`, `githubEmail`, and `githubUpdatedAt` columns to `users` in `shared/schema.ts`, with idempotent startup migrations (`ALTER TABLE users ADD COLUMN IF NOT EXISTS`) in `server/db.ts`, Zod validation (`githubProfileSchema`), and normalization helpers (`extractGithubUsername()`, `normalizeGithubProfile()`).
+   - **First-Login GitHub Onboarding Modal & Settings Management**: Students without saved GitHub profile information are prompted after login via `client/src/components/auth/github-profile-modal.tsx` (`App.tsx`) — automatically skipped once submitted — and can update their GitHub details anytime in `/settings` (`client/src/pages/settings.tsx`) through `PATCH /api/user/github-profile` (`server/routes/users.ts`).
+   - **Public Student GitHub Links & Supervisor Isolation**: Built reusable clickable `<GitHubBadge />` (`client/src/components/github-badge.tsx`) displayed across Student team rosters (`student-groups.tsx`, `dashboard.tsx`), Admin/Coordinator consoles (`user-management.tsx`, `team-management.tsx`, `manage-project.tsx`, `supervisor-management.tsx`, `track-progress.tsx`, `project-table.tsx`, `student-select.tsx`), and Supervisor portals (`projects.tsx`, `supervisor-evaluations.tsx`, `dashboard.tsx`). `DBStorage.getSupervisedStudentIds()` (`server/db-storage.ts`, `server/routes/groups.ts`, `server/routes/admin.ts`) restricts faculty supervisors to viewing GitHub links strictly for students within their assigned groups/topics.
+2. **Role-Specific, Live University Dashboard Widgets & Scoped Activity Feeds** —
+   - **Role-Aware Stats & Scoped Activities APIs**: Extended `GET /api/stats` (`server/routes/stats.ts`) with backward-compatible role payloads (`overview` for Admin/Coordinator, `supervisorStats` for Faculty Supervisors, `studentStats` for Students) and scoped `DBStorage.getRecentActivities()` / `GET /api/activities` so Supervisors see events for their own topics/teams/mentees and Students see course events plus only their own evaluations.
+   - **Tailored Role Dashboards (`client/src/pages/dashboard.tsx`)**: Replaced shared generic widgets with dedicated role views (polling live every 30s) linking exclusively to RBAC-permitted routes:
+     - *Admin*: Registered Students (`BCA`/`MCA`), Faculty & Topic Bank, Active Projects, Departmental GitHub Compliance rate, Cohort & GitHub Readiness tab, and University Operations Summary.
+     - *Coordinator*: Pending Approvals queue (Coordinator + Faculty counts), Allotted Teams, Evaluation Coverage, Cohort Progress, Cohort Allocation Health tab, and Department Pipeline summary.
+     - *Faculty Supervisor*: Supervised Students, Topic Portfolio (`Picked`/`Total`), Pending Evaluations, Mentee Avg Progress, MCA Endorsement alerts, live **My Mentored Students & Live Progress** table with `<GitHubBadge />` and Evaluate triggers, and picked-first **My Topics Snapshot**.
+     - *Student*: Project Progress, Evaluation Score, Project Team, GitHub Profile status, Assigned Project card with live progress bar, Assigned Mentor card with latest feedback, and **My Project Team & GitHub Roster** with clickable `<GitHubBadge />` links.
+3. **Supervisor `/projects` Topic Ordering & Scrollable User Management Dialogs** —
+   - **Picked-First Topic Ordering**: Updated `filterSupervisorTopics()` in `client/src/pages/projects.tsx` so **Picked** topics appear at the top, **Approved / Available** unpicked topics appear in the middle, and **Pending** (`pending` / `pending_supervisor`) topics appear at the bottom with distinct status badges.
+   - **macOS / Safari Scrollable Dialog Fix**: Updated base `DialogContent` in `client/src/components/ui/dialog.tsx` (`max-h-[90dvh] overflow-y-auto overscroll-contain`) and refactored **Add User** / **Edit User** dialogs in `client/src/pages/user-management.tsx` (`max-h-[85dvh]` flex container with sticky footer buttons) so **Create User** and **Save Changes** are always reachable on macOS and Safari viewports.
+
+---
+
+## Version 2.3.3
 ### End-to-End Bugfix Sweep, Backup Schema Parity, Concurrency Locks & Security Hardening
 1. **Supervisor Evaluation & Project Authorization Alignment** —
    - **Evaluation Submission & Score Hydration**: Aligned `client/src/pages/supervisor-evaluations.tsx` to `POST /api/projects/:id/assess` with `{ score, feedback }` and enriched `DBStorage.getAllProjects()` (`server/db-storage.ts`) with the latest `project_assessments` score/marks and feedback.

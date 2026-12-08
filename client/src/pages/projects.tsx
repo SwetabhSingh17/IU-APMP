@@ -43,6 +43,7 @@ import {
   Phone
 } from "lucide-react";
 import { useCourseFilter } from "@/hooks/course-filter-context";
+import { GitHubBadge } from "@/components/github-badge";
 
 export type IStudentProjectWithTopic = StudentProject & {
   topic: (ProjectTopic & { submittedBy?: User }) | null;
@@ -60,7 +61,17 @@ interface ISupervisorTopicWithTeam {
     groupName: string;
     projectTeamId: string | null;
     course: string | null;
-    members: { id: number; firstName: string; lastName: string; enrollmentNumber: string | null; email: string; mobile?: string | null }[];
+    members: {
+      id: number;
+      firstName: string;
+      lastName: string;
+      enrollmentNumber: string | null;
+      email: string;
+      mobile?: string | null;
+      githubUsername?: string | null;
+      githubProfileUrl?: string | null;
+      githubRepoUrl?: string | null;
+    }[];
     progress: number;
     isSupervisorConflict?: boolean;
     assignedSupervisorId?: number | null;
@@ -295,9 +306,16 @@ export default function Projects() {
     );
   };
 
-  // Filter supervisor topics by search query
+  // Filter and sort supervisor topics: Picked at top, Approved/Available middle, Pending at bottom
   const filterSupervisorTopics = (topics: ISupervisorTopicWithTeam[]) => {
-    return filterBySearchQuery(topics, searchQuery, item =>
+    const getTopicTier = (item: ISupervisorTopicWithTeam): number => {
+      if (item.isPicked) return 0; // Picked topics at the very top
+      if (item.topic.status === "approved") return 1; // Approved & available in middle
+      if (item.topic.status === "pending" || item.topic.status === "pending_supervisor") return 2; // Pending at bottom
+      return 3; // Rejected at end
+    };
+
+    const filtered = filterBySearchQuery(topics, searchQuery, item =>
       createSearchDocument(
         item.topic.title,
         item.topic.description,
@@ -308,6 +326,12 @@ export default function Projects() {
         item.team?.members?.map(m => [m.firstName, m.lastName, m.enrollmentNumber, m.email])
       )
     );
+
+    return [...filtered].sort((a, b) => {
+      const tierDiff = getTopicTier(a) - getTopicTier(b);
+      if (tierDiff !== 0) return tierDiff;
+      return new Date(b.topic.createdAt).getTime() - new Date(a.topic.createdAt).getTime();
+    });
   };
 
   const renderTeacherContent = () => {
@@ -414,9 +438,18 @@ export default function Projects() {
                         <CheckCircle2 className="w-3 h-3" />
                         Picked
                       </Badge>
-                    ) : (
-                      <Badge variant="outline" className="border-amber-500/30 text-amber-600 bg-amber-500/10">
+                    ) : item.topic.status === "pending" || item.topic.status === "pending_supervisor" ? (
+                      <Badge variant="outline" className="border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10">
                         <Clock className="w-3 h-3 mr-1" />
+                        Pending Approval
+                      </Badge>
+                    ) : item.topic.status === "rejected" ? (
+                      <Badge variant="destructive" className="text-xs">
+                        Rejected
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="border-blue-500/30 text-blue-600 dark:text-blue-400 bg-blue-500/10">
+                        <CheckCircle2 className="w-3 h-3 mr-1" />
                         Available
                       </Badge>
                     )}
@@ -516,6 +549,15 @@ export default function Projects() {
                                       {member.mobile}
                                     </p>
                                   )}
+                                  <div className="mt-1">
+                                    <GitHubBadge
+                                      compact
+                                      githubUsername={member.githubUsername}
+                                      githubProfileUrl={member.githubProfileUrl}
+                                      githubRepoUrl={member.githubRepoUrl}
+                                      showRepo
+                                    />
+                                  </div>
                                 </div>
                               </div>
                             ))}
@@ -865,6 +907,15 @@ export default function Projects() {
                             {member.firstName} {member.lastName}
                           </p>
                           <p className="text-[11px] text-muted-foreground">{member.enrollmentNumber || member.email}</p>
+                          <div className="mt-1">
+                            <GitHubBadge
+                              compact
+                              githubUsername={member.githubUsername}
+                              githubProfileUrl={member.githubProfileUrl}
+                              githubRepoUrl={member.githubRepoUrl}
+                              showRepo
+                            />
+                          </div>
                         </div>
                       </div>
                       {member.id === (userGroup as any).createdById && (

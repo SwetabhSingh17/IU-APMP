@@ -276,6 +276,10 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
                     lastName: member.lastName,
                     email: member.email,
                     enrollmentNumber: member.enrollmentNumber,
+                    mobile: member.mobile,
+                    githubUsername: member.githubUsername,
+                    githubProfileUrl: member.githubProfileUrl,
+                    githubRepoUrl: member.githubRepoUrl,
                     role: member.role
                 })),
                 supervisor: supervisor ? {

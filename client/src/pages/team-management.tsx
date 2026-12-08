@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { GitHubBadge } from "@/components/github-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -77,6 +78,9 @@ export interface ITeamMember {
   role: string;
   course?: string | null;
   mobile?: string | null;
+  githubUsername?: string | null;
+  githubProfileUrl?: string | null;
+  githubRepoUrl?: string | null;
 }
 
 export interface ITeamSupervisor {
@@ -360,7 +364,7 @@ export default function TeamManagement() {
       group.supervisor?.prefix,
       group.supervisor?.firstName,
       group.supervisor?.lastName,
-      group.members?.map((m) => [m.firstName, m.lastName, m.enrollmentNumber, m.email])
+      group.members?.map((m) => [m.firstName, m.lastName, m.enrollmentNumber, m.email, m.githubUsername])
     )
   );
 
@@ -666,6 +670,13 @@ export default function TeamManagement() {
                                         {member.mobile}
                                       </span>
                                     )}
+                                    <GitHubBadge
+                                      compact
+                                      githubUsername={member.githubUsername}
+                                      githubProfileUrl={member.githubProfileUrl}
+                                      githubRepoUrl={member.githubRepoUrl}
+                                      showRepo
+                                    />
                                   </div>
                                   <Button
                                     variant="ghost"

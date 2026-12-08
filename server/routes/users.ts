@@ -118,15 +118,36 @@ export function registerUserRoutes(router: Router, storage: DBStorage) {
 
             // Return data with contact information for privileged roles (Admin, Coordinator, Supervisor)
             const isPrivileged = [UserRole.ADMIN, UserRole.COORDINATOR, UserRole.SUPERVISOR].includes(req.user.role as UserRole);
-            const safeStudents = students.map(({ id, firstName, lastName, enrollmentNumber, course, groupId, mobile }) => ({
+            const supervisedStudentIds = req.user.role === UserRole.SUPERVISOR
+                ? await storage.getSupervisedStudentIds(req.user.id)
+                : null;
+
+            const safeStudents = students.map(({
                 id,
                 firstName,
                 lastName,
                 enrollmentNumber,
                 course,
                 groupId,
-                mobile: isPrivileged ? mobile : undefined,
-            }));
+                mobile,
+                githubUsername,
+                githubProfileUrl,
+                githubRepoUrl,
+            }) => {
+                const canViewGithub = supervisedStudentIds === null || supervisedStudentIds.has(id);
+                return {
+                    id,
+                    firstName,
+                    lastName,
+                    enrollmentNumber,
+                    course,
+                    groupId,
+                    mobile: isPrivileged ? mobile : undefined,
+                    githubUsername: canViewGithub ? githubUsername : undefined,
+                    githubProfileUrl: canViewGithub ? githubProfileUrl : undefined,
+                    githubRepoUrl: canViewGithub ? githubRepoUrl : undefined,
+                };
+            });
 
             res.json(safeStudents);
         } catch (error) {

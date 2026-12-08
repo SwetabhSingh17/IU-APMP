@@ -16,12 +16,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-06)
 
 **Core value:** Streamline and govern the academic project lifecycle with strict course isolation (BCA vs MCA), balanced faculty mentorship workload limits, and transparent real-time status reflection across all departmental stakeholders.
-**Current focus:** Milestone v2.3.3 Complete (Bugfix Sweep, Backup Schema Parity, Concurrency Locks & Security Hardening)
+**Current focus:** Milestone v2.4.0 Complete (Student GitHub Profiles, Role-Tailored Live Dashboards & UX Enhancements)
 
 ## Current Position
 
-Milestone: v2.3.3 (Active Release)
-Last activity: 2026-12-08 — Completed v2.3.3 Bugfix Sweep & Hardening (Evaluation Flow, Topic Modals, Backup `user_notification_preferences` Parity, Live Activity Feed, Advisory Locking, Production `SESSION_SECRET` & Param Validation)
+Milestone: v2.4.0 (Active Release)
+Last activity: 2026-12-08 — Completed v2.4.0 (Student GitHub Profile System & Scoped Links, Role-Tailored Live Dashboard Widgets + Scoped Activities, Picked-First Supervisor Topic Sorting & Scrollable User Modals)
 
 ## Performance Metrics
 

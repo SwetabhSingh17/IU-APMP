@@ -21,6 +21,7 @@ import { User, StudentGroup, UserRole } from "@shared/schema";
 import { Link } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2, UserPlus, Users, Info, Check, X, FileText } from "lucide-react";
+import { GitHubBadge } from "@/components/github-badge";
 
 const createCreateGroupSchema = (course?: string | null) => {
   const isMCA = course === "MCA";
@@ -453,6 +454,15 @@ export default function StudentGroups() {
                               <p className="text-xs text-muted-foreground mt-1">
                                 {member.email}
                               </p>
+                              <div className="pt-1.5">
+                                <GitHubBadge
+                                  githubUsername={member.githubUsername}
+                                  githubProfileUrl={member.githubProfileUrl}
+                                  githubRepoUrl={member.githubRepoUrl}
+                                  showRepo
+                                  showMissing
+                                />
+                              </div>
                             </div>
                           </div>
                         </div>

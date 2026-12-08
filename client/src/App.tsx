@@ -13,6 +13,7 @@ import { Loader2 } from "lucide-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CourseFilterProvider } from "@/hooks/course-filter-context";
 import { ForcePasswordResetModal } from "@/components/auth/force-password-reset-modal";
+import { GitHubProfileModal } from "@/components/auth/github-profile-modal";
 
 // Lazy-loaded routes
 const AuthPage = lazy(() => import("@/pages/auth-page"));
@@ -123,6 +124,8 @@ function App() {
               <Router />
               {/* Security interceptor modal for student initial login password reset */}
               <ForcePasswordResetModal />
+              {/* Student GitHub profile onboarding modal */}
+              <GitHubProfileModal />
             </CourseFilterProvider>
           </AuthProvider>
         </ThemeProvider>

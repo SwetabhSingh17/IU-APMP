@@ -159,6 +159,11 @@ export async function runMigrations() {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS designation TEXT;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS mobile TEXT;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS department TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS github_username TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS github_profile_url TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS github_repo_url TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS github_email TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS github_updated_at TIMESTAMP;
       CREATE INDEX IF NOT EXISTS emp_id_idx ON users (emp_id);
 
       ALTER TABLE project_topics ADD COLUMN IF NOT EXISTS topic_code TEXT;

@@ -18,6 +18,7 @@ import { CreateTeamDialog } from "@/components/create-team-dialog";
 import { ManageMembersDialog } from "@/components/manage-members-dialog";
 import { SupervisorConflictModal } from "@/components/admin/supervisor-conflict-modal";
 import { filterBySearchQuery, createSearchDocument } from "@/lib/search-index";
+import { GitHubBadge } from "@/components/github-badge";
 
 export default function ManageProject() {
   const { user } = useAuth();
@@ -206,7 +207,7 @@ export default function ManageProject() {
       group.supervisor?.prefix,
       group.supervisor?.firstName,
       group.supervisor?.lastName,
-      group.members?.map((m: any) => [m.firstName, m.lastName, m.enrollmentNumber, m.email])
+      group.members?.map((m: any) => [m.firstName, m.lastName, m.enrollmentNumber, m.email, m.githubUsername])
     )
   );
 
@@ -441,6 +442,13 @@ export default function ManageProject() {
                         {member.mobile}
                       </span>
                     )}
+                    <GitHubBadge
+                      compact
+                      githubUsername={member.githubUsername}
+                      githubProfileUrl={member.githubProfileUrl}
+                      githubRepoUrl={member.githubRepoUrl}
+                      showRepo
+                    />
                   </div>
                 </div>
               </div>

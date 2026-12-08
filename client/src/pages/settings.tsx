@@ -16,7 +16,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useTheme } from "@/components/theme-provider";
-import { Moon, Sun, Monitor } from "lucide-react";
+import { Moon, Sun, Monitor, Github, ExternalLink, GitBranch, Mail } from "lucide-react";
+import { extractGithubUsername, githubProfileSchema, type GithubProfileFormValues } from "@shared/schema";
+import { GitHubBadge } from "@/components/github-badge";
 
 const profileFormSchema = z.object({
   prefix: z.string().optional(),
@@ -106,6 +108,27 @@ export default function Settings() {
     },
   });
 
+  const githubForm = useForm<GithubProfileFormValues>({
+    resolver: zodResolver(githubProfileSchema),
+    defaultValues: {
+      githubUsername: (user as any)?.githubUsername || "",
+      githubProfileUrl: (user as any)?.githubProfileUrl || "",
+      githubRepoUrl: (user as any)?.githubRepoUrl || "",
+      githubEmail: (user as any)?.githubEmail || "",
+    },
+  });
+
+  useEffect(() => {
+    if (user) {
+      githubForm.reset({
+        githubUsername: (user as any)?.githubUsername || "",
+        githubProfileUrl: (user as any)?.githubProfileUrl || "",
+        githubRepoUrl: (user as any)?.githubRepoUrl || "",
+        githubEmail: (user as any)?.githubEmail || "",
+      });
+    }
+  }, [user, githubForm]);
+
   const updateProfileMutation = useMutation({
     mutationFn: async (data: ProfileFormValues) => {
       const res = await apiRequest("PATCH", "/api/user/profile", data);
@@ -148,6 +171,37 @@ export default function Settings() {
     }
   });
 
+  const updateGithubMutation = useMutation({
+    mutationFn: async (data: GithubProfileFormValues) => {
+      const res = await apiRequest("PATCH", "/api/user/github-profile", data);
+      return await res.json();
+    },
+    onSuccess: (updatedUser) => {
+      toast({
+        title: "GitHub profile updated",
+        description: `Linked @${updatedUser.githubUsername} successfully.`,
+      });
+      queryClient.setQueryData(["/api/user"], updatedUser);
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === "string" && (
+            key.startsWith("/api/students") ||
+            key.startsWith("/api/student-groups") ||
+            key.startsWith("/api/projects")
+          );
+        },
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "GitHub update failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  });
+
   const updateNotificationsMutation = useMutation({
     mutationFn: async (data: typeof notificationSettings) => {
       const res = await apiRequest("PATCH", "/api/user/notifications", data);
@@ -175,6 +229,15 @@ export default function Settings() {
 
   const onPasswordSubmit = (data: PasswordFormValues) => {
     updatePasswordMutation.mutate(data);
+  };
+
+  const onGithubSubmit = (data: GithubProfileFormValues) => {
+    const clean = extractGithubUsername(data.githubUsername);
+    updateGithubMutation.mutate({
+      ...data,
+      githubUsername: clean,
+      githubProfileUrl: (data.githubProfileUrl || "").trim() || `https://github.com/${clean}`,
+    });
   };
 
   const handleNotificationChange = (key: keyof typeof notificationSettings) => {
@@ -217,6 +280,10 @@ export default function Settings() {
       <Tabs defaultValue="profile" className="space-y-6">
         <TabsList>
           <TabsTrigger value="profile">Profile</TabsTrigger>
+          <TabsTrigger value="github" className="gap-1.5">
+            <Github className="w-3.5 h-3.5" />
+            GitHub Profile
+          </TabsTrigger>
           <TabsTrigger value="password">Password</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="appearance">Appearance</TabsTrigger>
@@ -263,6 +330,13 @@ export default function Settings() {
                         • {(user as any).department}
                       </span>
                     )}
+
+                    <GitHubBadge
+                      githubUsername={(user as any).githubUsername}
+                      githubProfileUrl={(user as any).githubProfileUrl}
+                      githubRepoUrl={(user as any).githubRepoUrl}
+                      showRepo
+                    />
                   </div>
                 </div>
               </div>
@@ -392,6 +466,165 @@ export default function Settings() {
                       disabled={updateProfileMutation.isPending}
                     >
                       {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
+                    </Button>
+                  </div>
+                </form>
+              </Form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="github">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-4 flex-wrap">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-zinc-900 dark:bg-zinc-800 text-white flex items-center justify-center border border-border">
+                    <Github className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <CardTitle>GitHub Account Information</CardTitle>
+                    <CardDescription>
+                      Manage your departmental GitHub profile and project repository link
+                    </CardDescription>
+                  </div>
+                </div>
+                <GitHubBadge
+                  githubUsername={(user as any).githubUsername}
+                  githubProfileUrl={(user as any).githubProfileUrl}
+                  githubRepoUrl={(user as any).githubRepoUrl}
+                  showRepo
+                  showMissing
+                />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <Form {...githubForm}>
+                <form onSubmit={githubForm.handleSubmit(onGithubSubmit)} className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={githubForm.control}
+                      name="githubUsername"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>GitHub Username</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="e.g. octocat"
+                              className="font-mono"
+                              {...field}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                field.onChange(val);
+                                const clean = extractGithubUsername(val);
+                                githubForm.setValue(
+                                  "githubProfileUrl",
+                                  clean ? `https://github.com/${clean}` : "",
+                                  { shouldDirty: true }
+                                );
+                              }}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            Your public GitHub handle (e.g. <span className="font-mono">@octocat</span>).
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={githubForm.control}
+                      name="githubProfileUrl"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>GitHub Profile URL</FormLabel>
+                          <div className="flex items-center gap-2">
+                            <FormControl>
+                              <Input
+                                placeholder="https://github.com/username"
+                                className="font-mono text-sm"
+                                {...field}
+                                value={field.value || ""}
+                              />
+                            </FormControl>
+                            {field.value && /^https?:\/\/(www\.)?github\.com\/.+/i.test(field.value) && (
+                              <a
+                                href={field.value}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center justify-center h-9 w-9 rounded-md border border-border bg-muted/40 hover:bg-muted shrink-0"
+                                title="Open GitHub profile"
+                              >
+                                <ExternalLink className="w-4 h-4" />
+                              </a>
+                            )}
+                          </div>
+                          <FormDescription>
+                            Direct profile URL displayed to faculty &amp; coordinators.
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={githubForm.control}
+                      name="githubRepoUrl"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-1.5">
+                            <GitBranch className="w-3.5 h-3.5 text-muted-foreground" />
+                            Project Repository URL <span className="text-xs text-muted-foreground font-normal">(Optional)</span>
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="https://github.com/username/project-repo"
+                              className="font-mono text-sm"
+                              {...field}
+                              value={field.value || ""}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            Link your primary project repository if created.
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={githubForm.control}
+                      name="githubEmail"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-1.5">
+                            <Mail className="w-3.5 h-3.5 text-muted-foreground" />
+                            Git Commit Email <span className="text-xs text-muted-foreground font-normal">(Optional)</span>
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              type="email"
+                              placeholder="you@example.com"
+                              {...field}
+                              value={field.value || ""}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            Email associated with your Git commits.
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
+                  <div className="flex justify-end">
+                    <Button type="submit" disabled={updateGithubMutation.isPending} className="gap-2">
+                      <Github className="w-4 h-4" />
+                      {updateGithubMutation.isPending ? "Saving..." : "Save GitHub Profile"}
                     </Button>
                   </div>
                 </form>

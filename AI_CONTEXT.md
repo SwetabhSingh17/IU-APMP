@@ -144,6 +144,11 @@ APMS is a comprehensive web-based project management system for educational inst
     - Topic selection (`POST /api/projects` via `selectProjectTopic()`), direct creation, approval, and bulk uploads serialize `PUGID26xxx` assignment with PostgreSQL transactions and `pg_advisory_xact_lock`, preventing concurrent allotments or soft-deleted PUGID reuse.
     - Backup export/import (`server/db-storage.ts`) covers `user_notification_preferences` alongside the 8 core tables with schema-aligned `score`/`status` mappers; supervisor assessment/progress routes enforce unified `isSupervisorForProject()` checks.
 
+30. **Departmental Student GitHub Profiles, Role-Tailored Dashboards & Dialog Usability (v2.4.0)**:
+    - **Student GitHub Profile Compliance**: Added `githubUsername`, `githubProfileUrl`, `githubRepoUrl`, `githubEmail`, and `githubUpdatedAt` to `users` (`shared/schema.ts`) with idempotent `ALTER TABLE` startup checks (`server/db.ts`). Students missing GitHub details see a post-login modal (`client/src/components/auth/github-profile-modal.tsx`) and can edit anytime in Settings (`/settings`) via `PATCH /api/user/github-profile`. Clickable `<GitHubBadge />` links render publicly across Admin, Coordinator, Student team, and Supervisor interfaces, with `DBStorage.getSupervisedStudentIds()` scoping faculty visibility strictly to mentored teams.
+    - **Role-Tailored Live Dashboards & Scoped Activity Feeds**: `GET /api/stats` (`server/routes/stats.ts`) computes role-tailored metrics (`overview`, `supervisorStats`, `studentStats`), and `GET /api/activities` scopes events by role privacy/mentorship. `client/src/pages/dashboard.tsx` renders tailored views for Admin, Coordinator, Supervisor (including **My Mentored Students & Live Progress** and picked-first **My Topics Snapshot**), and Student (**My Project Team & GitHub Roster**, latest mentor feedback), linking strictly to RBAC-permitted routes.
+    - **Supervisor `/projects` Sorting & Scrollable User Modals**: `filterSupervisorTopics()` sorts Picked first, Approved/Available middle, and Pending bottom; `DialogContent` (`dialog.tsx`) and Admin Add/Edit User modals (`user-management.tsx`) support full viewport scrolling (`max-h-[85dvh]` + sticky footer) on macOS/Safari.
+
 ---
 
 ## 2. Technology Stack
@@ -168,9 +173,9 @@ APMS/
 ├── client/                     # Frontend React application
 │   └── src/
 │       ├── pages/              # Route-level components (team-management.tsx, manage-project.tsx, etc.)
-│       ├── components/ui/      # Shadcn UI primitives
+│       ├── components/ui/      # Shadcn UI primitives & reusable badges (github-badge.tsx)
 │       ├── components/admin/   # Admin modals (bulk-onboarding-modal.tsx, etc.)
-│       ├── components/auth/    # Authentication components (force-password-reset-modal.tsx)
+│       ├── components/auth/    # Authentication & onboarding modals (force-password-reset-modal.tsx, github-profile-modal.tsx)
 │       ├── components/layout/  # Application shell (sidebar, header)
 │       └── lib/                # Utilities, Query client, search-index.ts, and protected route logic
 ├── server/                     # Backend Express API
@@ -208,7 +213,7 @@ APMS/
 
 The application relies on several core tables defined in `shared/schema.ts`:
 
-- **users**: Stores all accounts with role-based access (`admin`, `coordinator`, `supervisor`, `student`). Student roles have a required `course` column (`BCA` or `MCA`), `enrollmentNumber`, and `forcePasswordReset` boolean flag. Soft deletes are implemented via an `is_deleted` column.
+- **users**: Stores all accounts with role-based access (`admin`, `coordinator`, `supervisor`, `student`). Student roles have a required `course` column (`BCA` or `MCA`), `enrollmentNumber`, `forcePasswordReset` boolean flag, and GitHub profile columns (`githubUsername`, `githubProfileUrl`, `githubRepoUrl`, `githubEmail`, `githubUpdatedAt`). Soft deletes are implemented via an `is_deleted` column.
 - **student_groups**: Student project groups containing `course` (`BCA` or `MCA`), `projectTeamId` (e.g., `A-01`), `supervisorId`, `maxSize`, and `createdById`.
 - **student_group_members**: Manages team memberships and invitation statuses (`pending`, `accepted`, `rejected`).
 - **project_topics**: Topics proposed by supervisors or created directly by admins, requiring a `course` property (`BCA` or `MCA`), sequential `topicCode` (`PUGID26xxx`), and a `status` (`pending`/`approved`/`rejected`/`pending_supervisor`).

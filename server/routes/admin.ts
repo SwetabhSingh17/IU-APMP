@@ -1,6 +1,6 @@
 import { Router, Request, Response } from "express";
 import { DBStorage } from "../db-storage";
-import { UserRole, IOnboardingProgress } from "@shared/schema";
+import { UserRole, IOnboardingProgress, normalizeGithubProfile } from "@shared/schema";
 import { requireRole, comparePasswords, hashPassword } from "../auth";
 import { isAuthenticatedRequest, parsePositiveIntParam } from "./utils";
 import multer from "multer";
@@ -559,6 +559,37 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                 updateData.password = await hashPassword(updateData.password.trim());
                 // Explicitly clear forced password reset so students can log in directly without prompt
                 updateData.forcePasswordReset = false;
+            }
+
+            // Normalize optional GitHub profile fields when edited by Admin/Coordinator
+            if (
+                updateData.githubUsername !== undefined ||
+                updateData.githubProfileUrl !== undefined ||
+                updateData.githubRepoUrl !== undefined ||
+                updateData.githubEmail !== undefined
+            ) {
+                const rawUsername = String(updateData.githubUsername ?? "").trim();
+                if (!rawUsername) {
+                    updateData.githubUsername = null;
+                    updateData.githubProfileUrl = null;
+                    updateData.githubRepoUrl = null;
+                    updateData.githubEmail = null;
+                } else {
+                    try {
+                        const normalized = normalizeGithubProfile({
+                            githubUsername: rawUsername,
+                            githubProfileUrl: updateData.githubProfileUrl,
+                            githubRepoUrl: updateData.githubRepoUrl,
+                            githubEmail: updateData.githubEmail,
+                        });
+                        Object.assign(updateData, normalized, { githubUpdatedAt: new Date() });
+                    } catch (err: any) {
+                        return res.status(400).json({
+                            message: err?.errors?.[0]?.message || err?.message || "Invalid GitHub profile details",
+                            code: "INVALID_GITHUB_PROFILE",
+                        });
+                    }
+                }
             }
 
             const user = await storage.updateUser(userId, updateData);

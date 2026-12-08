@@ -166,6 +166,8 @@ export class DBStorage {
         u.last_name as "lastName",
         u.email,
         u.mobile,
+        u.github_username as "githubUsername",
+        u.github_profile_url as "githubProfileUrl",
         u.course,
         u.enrollment_number as "enrollmentNumber",
         u.created_at as "createdAt",
@@ -195,6 +197,8 @@ export class DBStorage {
         lastName: String(row.lastName),
         email: String(row.email),
         mobile: row.mobile ? String(row.mobile) : null,
+        githubUsername: row.githubUsername ? String(row.githubUsername) : null,
+        githubProfileUrl: row.githubProfileUrl ? String(row.githubProfileUrl) : null,
         course: row.course ? String(row.course) : null,
         groupId: row.groupId ? Number(row.groupId) : null,
         groupName: row.groupName ? String(row.groupName) : null,
@@ -1190,6 +1194,36 @@ export class DBStorage {
     return false;
   }
 
+  async getSupervisedStudentIds(supervisorId: number): Promise<Set<number>> {
+    const supervisedGroups = await db
+      .select({ id: studentGroups.id })
+      .from(studentGroups)
+      .where(eq(studentGroups.supervisorId, supervisorId));
+
+    const ids = new Set<number>();
+    if (supervisedGroups.length > 0) {
+      const groupIds = supervisedGroups.map(g => g.id);
+      const members = await db
+        .select({ userId: studentGroupMembers.userId })
+        .from(studentGroupMembers)
+        .where(and(
+          inArray(studentGroupMembers.groupId, groupIds),
+          eq(studentGroupMembers.status, "accepted")
+        ));
+      members.forEach(m => ids.add(m.userId));
+    }
+
+    // Also include students assigned to topics proposed by this supervisor when group has no reassigned mentor
+    const supProjects = await this.getAllProjects();
+    for (const p of supProjects) {
+      if (p.supervisor?.id === supervisorId || (!p.supervisor && p.topic?.submittedById === supervisorId)) {
+        ids.add(p.student.id);
+      }
+    }
+
+    return ids;
+  }
+
   async createStudentProject(project: InsertStudentProject): Promise<StudentProject> {
     // Note: progress is not in InsertStudentProject, it defaults to 0 in DB.
     const [newProject] = await db.insert(studentProjects).values(project).returning();
@@ -1305,7 +1339,17 @@ export class DBStorage {
       course: string | null;
       isSupervisorConflict?: boolean;
       assignedSupervisorId?: number | null;
-      members: { id: number; firstName: string; lastName: string; enrollmentNumber: string | null; email: string; mobile?: string | null }[];
+      members: {
+        id: number;
+        firstName: string;
+        lastName: string;
+        enrollmentNumber: string | null;
+        email: string;
+        mobile?: string | null;
+        githubUsername?: string | null;
+        githubProfileUrl?: string | null;
+        githubRepoUrl?: string | null;
+      }[];
       progress: number;
     };
   }[]> {
@@ -1457,6 +1501,9 @@ export class DBStorage {
       }
 
       const groupData = matchedGroupId ? groupMap.get(matchedGroupId) : undefined;
+      const isAssignedToThisSupervisor = groupData
+        ? (!groupData.group.supervisorId || groupData.group.supervisorId === supervisorId)
+        : false;
 
       return {
         id: topic.id,
@@ -1476,6 +1523,9 @@ export class DBStorage {
             enrollmentNumber: m.enrollmentNumber,
             email: m.email,
             mobile: m.mobile,
+            githubUsername: isAssignedToThisSupervisor ? m.githubUsername : null,
+            githubProfileUrl: isAssignedToThisSupervisor ? m.githubProfileUrl : null,
+            githubRepoUrl: isAssignedToThisSupervisor ? m.githubRepoUrl : null,
           })),
           progress: projectData.progress,
         } : {
@@ -1904,6 +1954,10 @@ export class DBStorage {
           email: m.email,
           enrollmentNumber: m.enrollmentNumber,
           mobile: m.mobile,
+          githubUsername: m.githubUsername,
+          githubProfileUrl: m.githubProfileUrl,
+          githubRepoUrl: m.githubRepoUrl,
+          githubEmail: m.githubEmail,
           role: m.role,
           course: m.course,
         })),
@@ -2396,7 +2450,11 @@ export class DBStorage {
     return result;
   }
 
-  async getRecentActivities(course?: string, limit = 10): Promise<{
+  async getRecentActivities(
+    course?: string,
+    limit = 10,
+    scope?: { userId: number; role: string; supervisedStudentIds?: number[] }
+  ): Promise<{
     id: string;
     type: string;
     message: string;
@@ -2404,6 +2462,12 @@ export class DBStorage {
     createdAt: string;
   }[]> {
     const normalizedCourse = course ? course.trim().toUpperCase() : undefined;
+    const isSupervisorScope = scope?.role === UserRole.SUPERVISOR;
+    const isStudentScope = scope?.role === UserRole.STUDENT;
+    const supervisedStudentIds = scope?.supervisedStudentIds ?? [];
+    const supervisorTopicAuthorIds = isSupervisorScope && scope
+      ? Array.from(new Set([scope.userId, ...supervisedStudentIds]))
+      : [];
 
     const [recentTopics, recentGroups, recentSelections, recentAssessments] = await Promise.all([
       db
@@ -2422,7 +2486,9 @@ export class DBStorage {
         .leftJoin(users, eq(projectTopics.submittedById, users.id))
         .where(and(
           eq(projectTopics.isDeleted, false),
-          normalizedCourse ? eq(projectTopics.course, normalizedCourse) : undefined
+          normalizedCourse ? eq(projectTopics.course, normalizedCourse) : undefined,
+          isSupervisorScope ? inArray(projectTopics.submittedById, supervisorTopicAuthorIds) : undefined,
+          isStudentScope ? eq(projectTopics.status, "approved") : undefined
         ))
         .orderBy(desc(projectTopics.updatedAt))
         .limit(limit),
@@ -2436,43 +2502,57 @@ export class DBStorage {
           createdAt: studentGroups.createdAt,
         })
         .from(studentGroups)
-        .where(normalizedCourse ? eq(studentGroups.course, normalizedCourse) : undefined)
+        .where(and(
+          normalizedCourse ? eq(studentGroups.course, normalizedCourse) : undefined,
+          isSupervisorScope && scope ? eq(studentGroups.supervisorId, scope.userId) : undefined
+        ))
         .orderBy(desc(studentGroups.createdAt))
         .limit(limit),
 
-      db
-        .select({
-          id: studentProjects.id,
-          createdAt: studentProjects.createdAt,
-          topicTitle: projectTopics.title,
-          topicCourse: projectTopics.course,
-          firstName: users.firstName,
-          lastName: users.lastName,
-        })
-        .from(studentProjects)
-        .innerJoin(projectTopics, eq(studentProjects.topicId, projectTopics.id))
-        .innerJoin(users, eq(studentProjects.studentId, users.id))
-        .where(normalizedCourse ? eq(projectTopics.course, normalizedCourse) : undefined)
-        .orderBy(desc(studentProjects.createdAt))
-        .limit(limit),
+      isSupervisorScope && supervisedStudentIds.length === 0
+        ? Promise.resolve([])
+        : db
+            .select({
+              id: studentProjects.id,
+              createdAt: studentProjects.createdAt,
+              topicTitle: projectTopics.title,
+              topicCourse: projectTopics.course,
+              firstName: users.firstName,
+              lastName: users.lastName,
+            })
+            .from(studentProjects)
+            .innerJoin(projectTopics, eq(studentProjects.topicId, projectTopics.id))
+            .innerJoin(users, eq(studentProjects.studentId, users.id))
+            .where(and(
+              normalizedCourse ? eq(projectTopics.course, normalizedCourse) : undefined,
+              isSupervisorScope ? inArray(studentProjects.studentId, supervisedStudentIds) : undefined
+            ))
+            .orderBy(desc(studentProjects.createdAt))
+            .limit(limit),
 
-      db
-        .select({
-          id: projectAssessments.id,
-          score: projectAssessments.score,
-          updatedAt: projectAssessments.updatedAt,
-          topicTitle: projectTopics.title,
-          topicCourse: projectTopics.course,
-          firstName: users.firstName,
-          lastName: users.lastName,
-        })
-        .from(projectAssessments)
-        .innerJoin(studentProjects, eq(projectAssessments.projectId, studentProjects.id))
-        .innerJoin(projectTopics, eq(studentProjects.topicId, projectTopics.id))
-        .innerJoin(users, eq(studentProjects.studentId, users.id))
-        .where(normalizedCourse ? eq(projectTopics.course, normalizedCourse) : undefined)
-        .orderBy(desc(projectAssessments.updatedAt))
-        .limit(limit),
+      isSupervisorScope && supervisedStudentIds.length === 0
+        ? Promise.resolve([])
+        : db
+            .select({
+              id: projectAssessments.id,
+              score: projectAssessments.score,
+              updatedAt: projectAssessments.updatedAt,
+              topicTitle: projectTopics.title,
+              topicCourse: projectTopics.course,
+              firstName: users.firstName,
+              lastName: users.lastName,
+            })
+            .from(projectAssessments)
+            .innerJoin(studentProjects, eq(projectAssessments.projectId, studentProjects.id))
+            .innerJoin(projectTopics, eq(studentProjects.topicId, projectTopics.id))
+            .innerJoin(users, eq(studentProjects.studentId, users.id))
+            .where(and(
+              normalizedCourse ? eq(projectTopics.course, normalizedCourse) : undefined,
+              isSupervisorScope ? inArray(studentProjects.studentId, supervisedStudentIds) : undefined,
+              isStudentScope && scope ? eq(studentProjects.studentId, scope.userId) : undefined
+            ))
+            .orderBy(desc(projectAssessments.updatedAt))
+            .limit(limit),
     ]);
 
     const formatTimestamp = (d: Date) =>
@@ -2956,6 +3036,11 @@ export class DBStorage {
           designation: user.designation ?? null,
           mobile: user.mobile ?? null,
           department: user.department ?? null,
+          githubUsername: user.githubUsername ?? null,
+          githubProfileUrl: user.githubProfileUrl ?? null,
+          githubRepoUrl: user.githubRepoUrl ?? null,
+          githubEmail: user.githubEmail ?? null,
+          githubUpdatedAt: toDate(user.githubUpdatedAt),
           groupId: user.groupId ?? null,
           forcePasswordReset: Boolean(user.forcePasswordReset),
           isDeleted: Boolean(user.isDeleted),

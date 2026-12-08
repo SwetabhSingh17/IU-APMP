@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Integral University Academic Project Management Portal (IU-APMP v2.3.3) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
+Integral University Academic Project Management Portal (IU-APMP v2.4.0) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
 
 ## Core Value
 
@@ -36,6 +36,8 @@ Streamline and govern the academic project lifecycle with strict course isolatio
 - ✓ **USER-STATUS-TELEMETRY**: Enriched relational query joining accepted group members, active student projects, and allotted topics to render live status badges and supervisor topic counts — validated (v2.3.2)
 - ✓ **ACTIVITY-FEED**: Dynamic database-backed `GET /api/activities` event stream and Dashboard progress/activity parity — validated (v2.3.3)
 - ✓ **SECURITY-SCHEMA-PARITY**: Evaluation/topic modal alignment, backup `user_notification_preferences` parity, production `SESSION_SECRET` enforcement, advisory topic locking, and path param validation — validated (v2.3.3)
+- ✓ **STUDENT-GITHUB-PROFILES**: Departmental GitHub onboarding modal, Settings editor (`PATCH /api/user/github-profile`), clickable `<GitHubBadge />` links across portals, and supervisor-scoped visibility (`getSupervisedStudentIds`) — validated (v2.4.0)
+- ✓ **ROLE-DASHBOARDS**: Role-tailored live widgets (`/api/stats`, scoped `/api/activities`) for Admin, Coordinator, Supervisor, and Student + picked-first supervisor topic sorting + scrollable macOS/Safari user modals — validated (v2.4.0)
 
 ### Future Goals (Next Milestones)
 
