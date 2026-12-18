@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Integral University Academic Project Management Portal (IU-APMP v2.4.0) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
+Integral University Academic Project Management Portal (IU-APMP v2.4.1) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
 
 ## Core Value
 
@@ -38,6 +38,7 @@ Streamline and govern the academic project lifecycle with strict course isolatio
 - ✓ **SECURITY-SCHEMA-PARITY**: Evaluation/topic modal alignment, backup `user_notification_preferences` parity, production `SESSION_SECRET` enforcement, advisory topic locking, and path param validation — validated (v2.3.3)
 - ✓ **STUDENT-GITHUB-PROFILES**: Departmental GitHub onboarding modal, Settings editor (`PATCH /api/user/github-profile`), clickable `<GitHubBadge />` links across portals, and supervisor-scoped visibility (`getSupervisedStudentIds`) — validated (v2.4.0)
 - ✓ **ROLE-DASHBOARDS**: Role-tailored live widgets (`/api/stats`, scoped `/api/activities`) for Admin, Coordinator, Supervisor, and Student + picked-first supervisor topic sorting + scrollable macOS/Safari user modals — validated (v2.4.0)
+- ✓ **SECURITY-PATCH-241**: Server-side registration gate, strict scrypt verification, `sanitizeUser` PII stripping, supervisor IDOR scoping, transactional group invites, Coordinator escalation guards, password-confirmed backup imports with ZIP/Excel bounds, WebSocket Origin/status checks, explicit cookie flags, conditional `trust proxy`, `ADMIN_INITIAL_PASSWORD` override, and verified PostgreSQL TLS — validated (v2.4.1)
 
 ### Future Goals (Next Milestones)
 
@@ -91,4 +92,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-10-06 after initialization*
+*Last updated: 2026-12-19 for v2.4.1 security patch release*

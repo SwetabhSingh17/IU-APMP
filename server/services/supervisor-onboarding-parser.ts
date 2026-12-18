@@ -23,6 +23,9 @@ function normalizeHeader(text: string): string {
     .replace(/[^a-z0-9]/g, "");
 }
 
+const MAX_WORKBOOK_SHEETS = 10;
+const MAX_ROWS_PER_SHEET = 10000;
+
 /**
  * Parses an uploaded supervisor onboarding file (.xls or .xlsx)
  * Extracts employee ID, full name with prefix separation, designation, mobile, and official email.
@@ -36,6 +39,9 @@ export async function parseSupervisorOnboardingFile(fileBuffer: Buffer): Promise
   if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
     throw new Error("The uploaded Excel workbook contains no readable sheets.");
   }
+  if (workbook.SheetNames.length > MAX_WORKBOOK_SHEETS) {
+    throw new Error(`Workbook exceeds maximum allowed limit of ${MAX_WORKBOOK_SHEETS} sheets.`);
+  }
 
   const supervisors: ISupervisorOnboardingRow[] = [];
   let detectedDepartment = "Department of Computer Application";
@@ -46,6 +52,9 @@ export async function parseSupervisorOnboardingFile(fileBuffer: Buffer): Promise
     if (!worksheet) continue;
 
     const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" }) as any[][];
+    if (rows.length > MAX_ROWS_PER_SHEET) {
+      throw new Error(`Sheet "${sheetName}" exceeds maximum allowed limit of ${MAX_ROWS_PER_SHEET} rows.`);
+    }
     if (!rows || rows.length === 0) continue;
 
     let headerRowIndex = -1;

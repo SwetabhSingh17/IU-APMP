@@ -240,8 +240,8 @@ export default function AuthPage() {
                 </Form>
               </TabsContent>
 
-              <TabsContent value="register" className="relative min-h-[440px]">
-                {!IS_REGISTRATION_OPEN && (
+              <TabsContent value="register" className="relative min-h-[240px]">
+                {!IS_REGISTRATION_OPEN ? (
                   <div
                     role="alert"
                     onClick={() => {
@@ -251,7 +251,7 @@ export default function AuthPage() {
                         variant: "destructive",
                       });
                     }}
-                    className="absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-background/85 backdrop-blur-sm rounded-xl border border-border/80 cursor-pointer select-none shadow-sm transition-all hover:bg-background/90 group"
+                    className="flex flex-col items-center justify-center p-6 text-center bg-background/85 backdrop-blur-sm rounded-xl border border-border/80 cursor-pointer select-none shadow-sm transition-all hover:bg-background/90 group"
                     title="Click for notice details"
                   >
                     <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400 mb-3 shadow-inner group-hover:scale-105 transition-transform">
@@ -267,11 +267,10 @@ export default function AuthPage() {
                       <span>Please contact your department coordinator</span>
                     </div>
                   </div>
-                )}
-
-                <div className={!IS_REGISTRATION_OPEN ? "pointer-events-none opacity-20 filter blur-[0.5px] select-none" : ""}>
-                  <Form {...registerForm}>
-                    <form onSubmit={registerForm.handleSubmit(onRegisterSubmit)} className="space-y-4">
+                ) : (
+                  <div>
+                    <Form {...registerForm}>
+                      <form onSubmit={registerForm.handleSubmit(onRegisterSubmit)} className="space-y-4">
                       <div className="grid grid-cols-2 gap-4">
                         <FormField
                           control={registerForm.control}
@@ -431,9 +430,10 @@ export default function AuthPage() {
                       >
                         {registerMutation.isPending ? "Registering..." : "Register"}
                       </Button>
-                    </form>
-                  </Form>
-                </div>
+                      </form>
+                    </Form>
+                  </div>
+                )}
               </TabsContent>
             </Tabs>
           </CardContent>

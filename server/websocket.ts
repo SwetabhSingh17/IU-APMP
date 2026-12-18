@@ -78,12 +78,32 @@ function resolveUserIdFromSession(req: IncomingMessage, storage: DBStorage): Pro
 }
 
 export function setupWebSocket(server: Server, storage: DBStorage) {
-  const wss = new WebSocketServer({ server, path: "/ws" });
+  const wss = new WebSocketServer({
+    server,
+    path: "/ws",
+    verifyClient: (info: { origin: string; secure: boolean; req: IncomingMessage }) => {
+      const origin = info.req.headers.origin;
+      if (!origin) return true; // Allow non-browser clients without Origin header
+      const host = info.req.headers.host;
+      if (!host) return false;
+      try {
+        return new URL(origin).host === host;
+      } catch {
+        return false;
+      }
+    },
+  });
 
   wss.on("connection", async (ws, req) => {
     const userId = await resolveUserIdFromSession(req, storage);
 
     if (userId === null) {
+      ws.close(1008, "Unauthorized");
+      return;
+    }
+
+    const user = await storage.getUser(userId);
+    if (!user || user.isDeleted || user.forcePasswordReset) {
       ws.close(1008, "Unauthorized");
       return;
     }

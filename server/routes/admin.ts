@@ -4,13 +4,23 @@ import { UserRole, IOnboardingProgress, normalizeGithubProfile } from "@shared/s
 import { requireRole, comparePasswords, hashPassword } from "../auth";
 import { isAuthenticatedRequest, parsePositiveIntParam } from "./utils";
 import multer from "multer";
+import path from "path";
 import { generateDemoFormatExcel, parseStudentOnboardingExcel } from "../services/onboarding-parser";
 import { generateSupervisorDemoFormatExcel, parseSupervisorOnboardingFile } from "../services/supervisor-onboarding-parser";
 import { generateTopicDemoFormatExcel, parseTopicOnboardingFile } from "../services/topic-onboarding-parser";
 
+const ALLOWED_UPLOAD_EXTENSIONS = new Set([".zip", ".json", ".xlsx", ".xls"]);
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 }, // 25MB limit for large workbooks
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
+      return cb(new Error("Invalid file type. Allowed extensions: .zip, .json, .xlsx, .xls"));
+    }
+    cb(null, true);
+  },
 });
 
 export function registerAdminRoutes(router: Router, storage: DBStorage) {
@@ -128,6 +138,21 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
     router.post("/api/admin/import", requireRole([UserRole.ADMIN]), upload.single("file"), async (req: Request, res: Response) => {
         if (!isAuthenticatedRequest(req)) {
             return res.status(401).json({ message: "Unauthorized" });
+        }
+
+        // Enforce admin password re-verification matching /api/admin/reset
+        const { password } = req.body as { password?: string };
+        if (!password) {
+            return res.status(400).json({ message: "Password confirmation is required" });
+        }
+        try {
+            const admin = await storage.getUser(req.user.id);
+            if (!admin || !(await comparePasswords(password, admin.password))) {
+                return res.status(401).json({ message: "Incorrect admin password" });
+            }
+        } catch (error) {
+            console.error("Import verification failed:", error);
+            return res.status(500).json({ message: "Failed to verify admin password" });
         }
 
         const isStream = req.query.stream === "true" || req.headers.accept?.includes("text/event-stream");
@@ -437,15 +462,34 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
             }
 
             const hashedPassword = await hashPassword(userData.password);
-            const user = await storage.createUser({
-                ...userData,
+            const createPayload: Record<string, any> = {
                 username,
                 email,
                 firstName,
                 lastName,
                 password: hashedPassword,
                 forcePasswordReset: false,
-            });
+            };
+            const allowedCreateFields = [
+                "role",
+                "department",
+                "designation",
+                "empId",
+                "enrollmentNumber",
+                "course",
+                "mobile",
+                "prefix",
+                "githubUsername",
+                "githubProfileUrl",
+                "githubRepoUrl",
+                "githubEmail",
+            ] as const;
+            for (const field of allowedCreateFields) {
+                if (userData[field] !== undefined) {
+                    createPayload[field] = userData[field];
+                }
+            }
+            const user = await storage.createUser(createPayload as any);
 
             const { password, ...userWithoutPassword } = user;
             res.status(201).json(userWithoutPassword);
@@ -484,9 +528,21 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                         code: "FORBIDDEN_TARGET_ADMIN"
                     });
                 }
+                if (existingUser.role === UserRole.COORDINATOR) {
+                    return res.status(403).json({
+                        message: "Coordinators cannot modify coordinator accounts",
+                        code: "FORBIDDEN_TARGET_COORDINATOR"
+                    });
+                }
                 if (updateData.role === UserRole.ADMIN) {
                     return res.status(403).json({
                         message: "Coordinators cannot assign the Administrator role",
+                        code: "FORBIDDEN_ROLE_ELEVATION"
+                    });
+                }
+                if (updateData.role === UserRole.COORDINATOR) {
+                    return res.status(403).json({
+                        message: "Coordinators cannot assign the Coordinator role",
                         code: "FORBIDDEN_ROLE_ELEVATION"
                     });
                 }
@@ -592,7 +648,37 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                 }
             }
 
-            const user = await storage.updateUser(userId, updateData);
+            const allowedUpdateFields = [
+                "username",
+                "password",
+                "email",
+                "firstName",
+                "lastName",
+                "role",
+                "department",
+                "designation",
+                "empId",
+                "enrollmentNumber",
+                "course",
+                "mobile",
+                "prefix",
+                "githubUsername",
+                "githubProfileUrl",
+                "githubRepoUrl",
+                "githubEmail",
+                "githubUpdatedAt",
+            ] as const;
+            const safeUpdatePayload: Record<string, any> = {};
+            for (const field of allowedUpdateFields) {
+                if (updateData[field] !== undefined) {
+                    safeUpdatePayload[field] = updateData[field];
+                }
+            }
+            if (updateData.forcePasswordReset !== undefined && (callerRole === UserRole.ADMIN || updateData.password)) {
+                safeUpdatePayload.forcePasswordReset = Boolean(updateData.forcePasswordReset);
+            }
+
+            const user = await storage.updateUser(userId, safeUpdatePayload);
             if (!user) {
                 return res.status(404).json({ message: "User not found", code: "USER_NOT_FOUND" });
             }

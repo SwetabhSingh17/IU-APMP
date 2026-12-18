@@ -3,7 +3,7 @@ import { DBStorage } from "../db-storage";
 import { UserRole, insertProjectTopicSchema } from "@shared/schema";
 import { notifyUser } from "../websocket";
 import { requireRole } from "../auth";
-import { isAuthenticatedRequest, parsePositiveIntParam } from "./utils";
+import { isAuthenticatedRequest, parsePositiveIntParam, sanitizeTopic } from "./utils";
 import { z } from "zod";
 
 export function registerTopicRoutes(router: Router, storage: DBStorage) {
@@ -13,7 +13,7 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
             const topics = await storage.getPendingTopics();
             const courseFilter = req.query.course as string | undefined;
             const filtered = courseFilter ? topics.filter(t => (t as any).course === courseFilter) : topics;
-            res.json(filtered);
+            res.json(filtered.map(t => sanitizeTopic(t)));
         } catch (error) {
             res.status(500).json({ message: "Failed to fetch pending topics" });
         }
@@ -69,9 +69,9 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
 
                 return res.json({
                     hasSelectedTopic,
-                    myTopic: myTopic || undefined,
-                    availableTopics,
-                    takenTopics
+                    myTopic: myTopic ? sanitizeTopic(myTopic) : undefined,
+                    availableTopics: availableTopics.map(t => sanitizeTopic(t)),
+                    takenTopics: takenTopics.map(t => sanitizeTopic(t))
                 });
             } else {
                 // Admins, coordinators, or supervisors: paginated response with optional course filter
@@ -80,7 +80,10 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
                 const isAll = req.query.limit === 'all' || req.query.limit === 'none';
                 const limit = isAll ? 10000 : (parseInt(req.query.limit as string) || 500);
                 const paginatedTopics = await storage.getPaginatedApprovedTopics(page, limit, courseFilter);
-                res.json(paginatedTopics);
+                res.json({
+                    ...paginatedTopics,
+                    data: paginatedTopics.data.map(t => sanitizeTopic(t)),
+                });
             }
         } catch (error) {
             res.status(500).json({ message: "Failed to fetch approved topics" });
@@ -94,7 +97,7 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
             const topics = await storage.getRejectedTopics();
             const courseFilter = req.query.course as string | undefined;
             const filtered = courseFilter ? topics.filter(t => (t as any).course === courseFilter) : topics;
-            res.json(filtered);
+            res.json(filtered.map(t => sanitizeTopic(t)));
         } catch (error) {
             res.status(500).json({ message: "Failed to fetch rejected topics" });
         }
@@ -128,7 +131,7 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
         try {
             console.log("Fetching student-suggested topics for supervisor:", req.user.id);
             const topics = await storage.getTopicsForSupervisorApproval(req.user.id);
-            res.json(topics);
+            res.json(topics.map(t => sanitizeTopic(t)));
         } catch (error) {
             console.error("Error fetching supervisor-pending topics:", error);
             res.status(500).json({ message: "Failed to fetch pending topics" });
@@ -214,8 +217,12 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
         }
     });
 
-    // Get specific topic details with course isolation validation for students
+    // Get specific topic details with authentication, authorization, and course isolation
     router.get("/api/topics/:id", async (req: Request, res: Response) => {
+        if (!isAuthenticatedRequest(req)) {
+            return res.status(401).json({ message: "Unauthorized" });
+        }
+
         const topicId = parsePositiveIntParam(req.params.id);
         if (!topicId) {
             return res.status(400).json({ message: "Invalid topic ID" });
@@ -228,7 +235,13 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
             }
 
             // If requester is a student, verify topic belongs to their academic program
-            if (isAuthenticatedRequest(req) && req.user?.role === UserRole.STUDENT) {
+            // and block viewing non-approved topics they did not submit
+            if (req.user?.role === UserRole.STUDENT) {
+                if (topic.status !== "approved" && topic.submittedById !== req.user.id) {
+                    return res.status(403).json({
+                        message: "Access denied: You can only view approved topics or your own submissions",
+                    });
+                }
                 const studentCourse = (req.user as any).course;
                 if (topic.course !== studentCourse) {
                     return res.status(403).json({
@@ -237,7 +250,7 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
                 }
             }
 
-            res.json(topic);
+            res.json(sanitizeTopic(topic, { publicSubmittedBy: true }));
         } catch (error) {
             res.status(500).json({ message: "Failed to fetch topic" });
         }

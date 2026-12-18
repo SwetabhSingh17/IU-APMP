@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { DBStorage } from "../db-storage";
 import { UserRole } from "@shared/schema";
-import { isAuthenticatedRequest } from "./utils";
+import { isAuthenticatedRequest, sanitizeUser } from "./utils";
 import { z } from "zod";
 
 const updateProfileSchema = z.object({
@@ -21,7 +21,7 @@ export function registerUserRoutes(router: Router, storage: DBStorage) {
 
         try {
             const profile = await storage.getUserProfile(req.user.id);
-            res.json(profile);
+            res.json(sanitizeUser(profile));
         } catch (error) {
             res.status(500).json({ message: "Failed to fetch profile" });
         }
@@ -42,8 +42,7 @@ export function registerUserRoutes(router: Router, storage: DBStorage) {
             if (!updatedProfile) {
                 return res.status(404).json({ message: "User not found" });
             }
-            const { password, ...userWithoutPassword } = updatedProfile;
-            res.json(userWithoutPassword);
+            res.json(sanitizeUser(updatedProfile));
         } catch (error) {
             res.status(500).json({ message: "Failed to update profile" });
         }

@@ -1,7 +1,8 @@
 # Version History
 
 ## 📋 Table of Contents
-- [Version 2.4.0 (Current)](#version-240-current)
+- [Version 2.4.1 (Current)](#version-241-current)
+- [Version 2.4.0](#version-240)
 - [Version 2.3.3](#version-233)
 - [Version 2.3.2](#version-232)
 - [Version 2.3.1](#version-231)
@@ -38,7 +39,29 @@
 
 ---
 
-## Version 2.4.0 (Current)
+## Version 2.4.1 (Current)
+### Security Hardening Patch (2026-12-19)
+1. **Authentication, Registration Gate & Session Security** —
+   - **Server-Side Registration Gate & Mass-Assignment Fix** (`server/auth.ts`, `client/src/pages/auth-page.tsx`): Gated `POST /api/register` behind `ALLOW_SELF_REGISTRATION === "true"` (returns `403` otherwise), validated bodies with a strict Zod allowlist, forced `role: UserRole.STUDENT`, and removed registration form inputs when disabled.
+   - **Strict Scrypt `comparePasswords()` Verification** (`server/auth.ts`): Matched `SCRYPT_HASH_PATTERN` values run `scrypt` + `timingSafeEqual` and return immediately with zero plaintext fallback; legacy non-hash values compare UTF-8 buffers with `timingSafeEqual`.
+   - **Rate Limiting, Proxy Trust & Cookie Flags** (`server/auth.ts`, `server/routes/auth.ts`): Applied `authLimiter` to `POST /auth/login`, gated `app.set("trust proxy", 1)` on `TRUST_PROXY === "1"`, and explicitly set `httpOnly: true`, `sameSite: "lax"`, and `secure: process.env.COOKIE_SECURE === "true"` on session cookies.
+   - **WebSocket CSWSH & User-Status Checks** (`server/websocket.ts`): Added `verifyClient` comparing `Origin` host to `Host` (allowing absent `Origin` for non-browser clients) and loaded `storage.getUser(userId)` during handshake to reject missing, `isDeleted`, or `forcePasswordReset` accounts with code `1008`.
+   - **Production Session Secret & Initial Admin Password** (`server/auth.ts`, `server/db-storage.ts`): `getSessionSecret()` rejects placeholder secrets and secrets `< 32` characters in production. `initializeDefaultUser()` reads `ADMIN_INITIAL_PASSWORD` from the environment (logging a prominent warning when falling back to the legacy default). *(Partial — tracked `winenv` removal and credential rotation remain open.)*
+2. **Authorization, PII Stripping & Data Integrity** —
+   - **Topic Auth & Public Projection** (`server/routes/topics.ts`, `server/routes/utils.ts`): `GET /api/topics/:id` now requires authentication (`401`), blocks students from non-approved topics they did not submit (`403`), and returns `sanitizeTopic(topic, { publicSubmittedBy: true })`.
+   - **Password Hash & PII Stripping** (`server/db-storage.ts`, `server/routes/utils.ts`, `server/routes/{users,topics,projects,groups}.ts`): Added `stripSensitiveUserFields()` in storage and shared `sanitizeUser` / `sanitizePublicUser` / `sanitizeTopic` / `sanitizeProject` helpers across profile, topic, project, report, and group routes.
+   - **Supervisor Scope / IDOR Fixes** (`server/routes/projects.ts`): Scoped `GET /api/projects` for `SUPERVISOR` callers to supervised students/projects/topics (with accurate pagination counts) and enforced `storage.isSupervisorForProject()` on `GET /api/reports/projects/:id`.
+   - **Group Invite Safety** (`server/db-storage.ts`): Wrapped `acceptGroupInvite()` in `db.transaction` verifying a pending invite, single-group membership, `maxSize`, and course consistency. Updated `rejectGroupInvite()` to delete only `status = 'pending'` rows without calling `removeStudentFromGroup()` or wiping active projects/assessments.
+   - **Coordinator Privilege Escalation & Mass-Assignment Fix** (`server/routes/admin.ts`): Blocked Coordinators from modifying `COORDINATOR` accounts or assigning `role: UserRole.COORDINATOR` in `PATCH /api/admin/users/:id`, and replaced body spreads on `POST`/`PATCH /api/admin/users` with explicit field allowlists.
+3. **Backup Import, Upload Bounds, Dependency Cleanup & DB TLS** —
+   - **Import Password Confirmation & Pre-TRUNCATE Validation** (`server/routes/admin.ts`, `server/db-storage.ts`, `client/src/pages/system-management.tsx`): Required admin password confirmation via `comparePasswords` on `POST /api/admin/import` and matching UI input in the Import/Restore dialog; validated all 9 table arrays, user roles, and GitHub URLs before snapshot/`TRUNCATE`.
+   - **ZIP Bomb & Workbook Parser Bounds** (`server/db-storage.ts`, `server/routes/admin.ts`, `server/services/*-parser.ts`, `client/src/pages/system-management.tsx`): Added `multer` extension allowlist (`.zip`, `.json`, `.xlsx`, `.xls`), enforced 50-entry / 50MB uncompressed / path-traversal / allowlist limits on backup ZIPs (client & server), and capped Excel onboarding workbooks at 10 sheets and 10,000 rows per sheet.
+   - **PostgreSQL TLS Verification** (`server/config/database.js`, `server/db.ts`): Enforced `rejectUnauthorized: true` with optional `DB_SSL_CA` in production `database.js` and `DB_SSL === "true"` connections in `server/db.ts`.
+   - **Unused Dependency Cleanup** (`client/src/pages/track-progress.tsx`): Removed unused `axios` import. *(Partial — `npm audit` package upgrades and `xlsx` → `exceljs` migration remain open.)*
+
+---
+
+## Version 2.4.0
 ### Student GitHub Profile Compliance, Role-Tailored Live Dashboards & UI Enhancements
 1. **Departmental Student GitHub Profile Collection & Role-Scoped Visibility** —
    - **Schema & Safe Migration**: Added `githubUsername`, `githubProfileUrl`, `githubRepoUrl`, `githubEmail`, and `githubUpdatedAt` columns to `users` in `shared/schema.ts`, with idempotent startup migrations (`ALTER TABLE users ADD COLUMN IF NOT EXISTS`) in `server/db.ts`, Zod validation (`githubProfileSchema`), and normalization helpers (`extractGithubUsername()`, `normalizeGithubProfile()`).

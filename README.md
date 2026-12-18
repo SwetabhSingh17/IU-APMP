@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.4.0-blue.svg" alt="Version 2.4.0" />
+  <img src="https://img.shields.io/badge/version-2.4.1-blue.svg" alt="Version 2.4.1" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/React_18-61DAFB?logo=react&logoColor=black" alt="React" />
   <img src="https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white" alt="Vite" />
@@ -75,7 +75,7 @@
 - **High-Fidelity Topological Restore Engine** — Restores the portal replicating original state exactly in strict foreign key dependency order with atomic transaction protection (`db.transaction`), PostgreSQL sequence synchronization (`setval`), session retention, and automatic pre-restore safety snapshots.
 - **Official Multi-Page University Excel Report (.xlsx)** — Generates an official 8-sheet master workbook (Overview KPIs, Student Details with natural TeamID cohort ordering and vertically merged team cells, Faculty Supervisors sorted in natural alphanumeric order by EmpID with sequential numbering, Project Teams, Topics Catalog, Student Allocations, Assessments & Marks, Milestones & Deadlines) for departmental and university administrative use.
 - **System Management Console Upgrade** — Interactive console with pre-flight file inspection (badges, timestamp, record count previews), live progress bar, stage indicator, event logs, and in-dialog error diagnosis.
-- **Security Hardened** — Helmet HTTP headers, rate-limited auth endpoints, soft-delete data retention, session-authenticated WebSockets, automatic scrypt password migration, per-resource ownership checks, and password-verified destructive operations.
+- **Security Hardened (v2.4.1)** — Helmet HTTP headers, rate-limited auth endpoints (incl. `/auth/login`), server-side registration gate (`ALLOW_SELF_REGISTRATION`), strict scrypt verification, password/PII stripping (`sanitizeUser`), IDOR/invite guards, WebSocket Origin & user-status checks, explicit cookie flags (`COOKIE_SECURE`), proxy trust flag (`TRUST_PROXY`), password-confirmed backup imports with ZIP/Excel bounds, and verified PostgreSQL TLS (`DB_SSL`/`DB_SSL_CA`).
 - **Error Resilient** — Global React Error Boundaries with graceful fallback UI and standardized machine-readable API error codes.
 - **Cybertruck Spatial UI** — Glassmorphism, dynamic context pill (iOS-style), holographic data grids, physics-based micro-interactions, and animated cinematic splash screens.
 - **Dark/Light Theme** — System-aware with manual toggle.
@@ -278,6 +278,11 @@ All configuration is managed through a `.env` file at the project root.
 | `PORT` | ❌ | Server port (default: `3000`) | `3000` |
 | `NODE_ENV` | ❌ | Environment mode | `development` / `production` |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | ❌ | Alternative individual database settings when `DATABASE_URL` is omitted (requires `DB_HOST`, `DB_NAME`, `DB_USER`; defaults `DB_PORT` to 5432 and `DB_PASSWORD` to empty string) | `localhost`, `5432`, `integral_project_hub`... |
+| `ALLOW_SELF_REGISTRATION` | ❌ | Enable server-side `POST /api/register` endpoint (`true` to open; closed with `403` by default) | `false` |
+| `TRUST_PROXY` | ❌ | Set to `1` only when running behind a trusted reverse proxy so rate limiting reads client IPs accurately | `0` |
+| `COOKIE_SECURE` | ❌ | Set to `true` under HTTPS to mark session cookies `Secure` (alongside explicit `httpOnly` and `sameSite: "lax"`) | `false` |
+| `ADMIN_INITIAL_PASSWORD` | ❌ | Optional password override when seeding the default `admin` account (recommended in production) | A strong secret |
+| `DB_SSL`, `DB_SSL_CA` | ❌ | Enable verified PostgreSQL TLS (`rejectUnauthorized: true`) for `DB_*` connections (`DB_SSL=true`) and optionally supply a custom CA certificate (`DB_SSL_CA`) | `false` |
 
 > [!NOTE]
 > See `.env.example` for a ready-to-use template. On first run, `start_server.bat` creates `.env` from this template automatically.

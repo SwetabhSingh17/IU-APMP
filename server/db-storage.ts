@@ -8,7 +8,8 @@ import {
   ITopicOnboardingRow, ITopicOnboardingResult, ITopicOnboardingSuccessRecord, ITopicOnboardingFailureRecord,
   IEnrollmentConflict, IEnrollmentConflictStudent,
   ISupervisorConflict,
-  userNotificationPreferences, IUserNotificationPreferences
+  userNotificationPreferences, IUserNotificationPreferences,
+  normalizeGithubProfile
 } from "@shared/schema";
 import { db } from "./db";
 import { notifyUser, disconnectAllClients } from "./websocket";
@@ -27,6 +28,16 @@ import ExcelJS from "exceljs";
 const PostgresSessionStore = connectPg(session);
 
 const scryptAsync = promisify(scrypt);
+
+const MAX_BACKUP_ZIP_ENTRIES = 50;
+const MAX_BACKUP_UNCOMPRESSED_BYTES = 50 * 1024 * 1024; // 50MB
+const ALLOWED_BACKUP_ENTRY_RE = /^(?:manifest\.json|portal_full_backup\.json|database_dump\.sql|backup_recovery\.sql|tables\/[a-z0-9_]+\.json)$/i;
+
+function stripSensitiveUserFields<T>(u: T): T {
+  if (!u || typeof u !== "object") return u;
+  const { password: _password, ...safe } = u as any;
+  return safe as T;
+}
 
 async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
@@ -55,7 +66,14 @@ export class DBStorage {
         .where(eq(users.username, 'admin'));
 
       if (existingAdmin.length === 0) {
-        const hashedPassword = await hashPassword("Admin@123");
+        const envAdminPassword = process.env.ADMIN_INITIAL_PASSWORD?.trim();
+        const initialPassword = envAdminPassword || "Admin@123";
+        if (!envAdminPassword) {
+          console.warn(
+            "⚠️ [SECURITY WARNING] ADMIN_INITIAL_PASSWORD is not set. Using default fallback password for the initial admin account. Set ADMIN_INITIAL_PASSWORD and rotate it immediately outside local development."
+          );
+        }
+        const hashedPassword = await hashPassword(initialPassword);
         await db.insert(users).values({
           username: "admin",
           password: hashedPassword,
@@ -728,7 +746,8 @@ export class DBStorage {
   }
 
   async getUserProfile(id: number): Promise<User | undefined> {
-    return this.getUser(id);
+    const user = await this.getUser(id);
+    return user ? stripSensitiveUserFields(user) : undefined;
   }
 
   async updateUserProfile(id: number, data: Partial<InsertUser>): Promise<User | undefined> {
@@ -743,7 +762,7 @@ export class DBStorage {
 
     // Fetch submittedBy details
     const [submitter] = await db.select().from(users).where(eq(users.id, topic.submittedById));
-    return { ...(topic as ProjectTopic), submittedBy: submitter as any };
+    return { ...(topic as ProjectTopic), submittedBy: submitter ? stripSensitiveUserFields(submitter) as any : undefined };
   }
 
   async getTopicsBySupervisor(supervisorId: number): Promise<ProjectTopic[]> {
@@ -767,7 +786,7 @@ export class DBStorage {
 
     return rows.map(r => ({
       ...r.topic,
-      submittedBy: r.submitter as any,
+      submittedBy: stripSensitiveUserFields(r.submitter) as any,
       groupName: r.group.name
     })) as ProjectTopic[];
   }
@@ -783,7 +802,7 @@ export class DBStorage {
 
     return rows.map(r => ({
       ...r.topic,
-      submittedBy: r.submitter as any
+      submittedBy: stripSensitiveUserFields(r.submitter) as any
     }));
   }
 
@@ -800,7 +819,7 @@ export class DBStorage {
 
     return rows.map(r => ({
       ...r.topic,
-      submittedBy: r.submitter as any,
+      submittedBy: stripSensitiveUserFields(r.submitter) as any,
       isAllotted: allottedTopicIds.includes(r.topic.id)
     } as any as ProjectTopic));
   }
@@ -1036,13 +1055,15 @@ export class DBStorage {
       if (r.topic) {
         topic = {
           ...r.topic,
-          submittedBy: r.submitter || undefined
+          submittedBy: r.submitter ? stripSensitiveUserFields(r.submitter) : undefined
         } as ProjectTopic;
       }
       return {
         ...r.project,
         topic,
-        supervisor: groupSupervisor || (r.submitter as User | undefined)
+        supervisor: groupSupervisor
+          ? stripSensitiveUserFields(groupSupervisor)
+          : (r.submitter ? stripSensitiveUserFields(r.submitter) as User : undefined)
       } as StudentProject & { topic: ProjectTopic | null; supervisor?: User };
     });
   }
@@ -1295,7 +1316,7 @@ export class DBStorage {
     if (allFacultyIds.length > 0) {
       allFaculty = await db.select().from(users).where(inArray(users.id, allFacultyIds));
     }
-    const facultyMap = new Map(allFaculty.map(s => [s.id, s]));
+    const facultyMap = new Map(allFaculty.map(s => [s.id, stripSensitiveUserFields(s)]));
 
     return rows.map(r => {
       const groupSupId = groupSupervisorMap.get(r.student.id);
@@ -1305,7 +1326,7 @@ export class DBStorage {
       const score = assessment ? assessment.score : null;
       return {
         ...(r.project as StudentProject),
-        student: r.student as User,
+        student: stripSensitiveUserFields(r.student) as User,
         supervisor,
         marks: score,
         score,
@@ -1847,35 +1868,140 @@ export class DBStorage {
   }
 
   async acceptGroupInvite(userId: number, groupId: number): Promise<boolean> {
-    await db.update(studentGroupMembers)
-      .set({ status: 'accepted' })
-      .where(and(eq(studentGroupMembers.userId, userId), eq(studentGroupMembers.groupId, groupId)));
-    await db.update(users).set({ groupId }).where(eq(users.id, userId));
+    return db.transaction(async (tx) => {
+      // (a) Verify a pending invite row exists for (userId, groupId)
+      const [pendingInvite] = await tx
+        .select()
+        .from(studentGroupMembers)
+        .where(and(
+          eq(studentGroupMembers.userId, userId),
+          eq(studentGroupMembers.groupId, groupId),
+          eq(studentGroupMembers.status, "pending")
+        ))
+        .limit(1);
 
-    // If group already has an active project, automatically link this student to that project
-    const groupMembers = await this.getStudentGroupMembers(groupId);
-    const otherMemberIds = groupMembers.map(m => m.id).filter(id => id !== userId);
-    if (otherMemberIds.length > 0) {
-      const [existingProj] = await db.select().from(studentProjects).where(inArray(studentProjects.studentId, otherMemberIds)).limit(1);
-      if (existingProj && existingProj.topicId) {
-        const [hasProj] = await db.select().from(studentProjects).where(eq(studentProjects.studentId, userId));
-        if (!hasProj) {
-          await db.insert(studentProjects).values({
-            studentId: userId,
-            topicId: existingProj.topicId,
-            progress: existingProj.progress || 0,
-            status: existingProj.status || "in_progress",
-          });
+      if (!pendingInvite) {
+        return false;
+      }
+
+      // (b) Ensure user does NOT already hold an accepted membership in any group
+      const [existingAccepted] = await tx
+        .select()
+        .from(studentGroupMembers)
+        .where(and(
+          eq(studentGroupMembers.userId, userId),
+          eq(studentGroupMembers.status, "accepted")
+        ))
+        .limit(1);
+
+      if (existingAccepted) {
+        throw new Error("You are already an accepted member of another group");
+      }
+
+      // (c) Verify group exists and accepted member count < group.maxSize
+      const [group] = await tx
+        .select()
+        .from(studentGroups)
+        .where(eq(studentGroups.id, groupId))
+        .limit(1);
+
+      if (!group) {
+        return false;
+      }
+
+      const [memberCountRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(studentGroupMembers)
+        .where(and(
+          eq(studentGroupMembers.groupId, groupId),
+          eq(studentGroupMembers.status, "accepted")
+        ));
+
+      const acceptedCount = Number(memberCountRow?.count ?? 0);
+      const maxSize = group.maxSize ?? 5;
+      if (acceptedCount >= maxSize) {
+        throw new Error(`Group "${group.name}" is full (max ${maxSize} members)`);
+      }
+
+      // (d) Verify student course matches group course when both are set
+      const [studentUser] = await tx
+        .select({ course: users.course })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+
+      if (
+        studentUser?.course &&
+        group.course &&
+        studentUser.course.trim().toUpperCase() !== group.course.trim().toUpperCase()
+      ) {
+        throw new Error(`Course mismatch: you are in ${studentUser.course} but group "${group.name}" is for ${group.course}`);
+      }
+
+      // Atomically transition the pending invite to accepted
+      const updated = await tx
+        .update(studentGroupMembers)
+        .set({ status: "accepted", updatedAt: new Date() })
+        .where(and(
+          eq(studentGroupMembers.id, pendingInvite.id),
+          eq(studentGroupMembers.userId, userId),
+          eq(studentGroupMembers.groupId, groupId),
+          eq(studentGroupMembers.status, "pending")
+        ))
+        .returning();
+
+      if (updated.length === 0) {
+        return false;
+      }
+
+      await tx.update(users).set({ groupId, updatedAt: new Date() }).where(eq(users.id, userId));
+
+      // If group already has an active project, automatically link this student to that project
+      const acceptedMembers = await tx
+        .select({ userId: studentGroupMembers.userId })
+        .from(studentGroupMembers)
+        .where(and(
+          eq(studentGroupMembers.groupId, groupId),
+          eq(studentGroupMembers.status, "accepted")
+        ));
+      const otherMemberIds = acceptedMembers.map(m => m.userId).filter(id => id !== userId);
+      if (otherMemberIds.length > 0) {
+        const [existingProj] = await tx
+          .select()
+          .from(studentProjects)
+          .where(inArray(studentProjects.studentId, otherMemberIds))
+          .limit(1);
+        if (existingProj && existingProj.topicId) {
+          const [hasProj] = await tx
+            .select()
+            .from(studentProjects)
+            .where(eq(studentProjects.studentId, userId))
+            .limit(1);
+          if (!hasProj) {
+            await tx.insert(studentProjects).values({
+              studentId: userId,
+              topicId: existingProj.topicId,
+              progress: existingProj.progress || 0,
+              status: existingProj.status || "in_progress",
+            });
+          }
         }
       }
-    }
 
-    return true;
+      return true;
+    });
   }
 
   async rejectGroupInvite(userId: number, groupId: number): Promise<boolean> {
-    await this.removeStudentFromGroup(userId, groupId);
-    return true;
+    const deleted = await db
+      .delete(studentGroupMembers)
+      .where(and(
+        eq(studentGroupMembers.userId, userId),
+        eq(studentGroupMembers.groupId, groupId),
+        eq(studentGroupMembers.status, "pending")
+      ))
+      .returning();
+    return deleted.length > 0;
   }
 
 
@@ -2089,7 +2215,9 @@ export class DBStorage {
 
     return {
       group: updatedGroup,
-      topic,
+      topic: (topic as any).submittedBy
+        ? { ...topic, submittedBy: stripSensitiveUserFields((topic as any).submittedBy) }
+        : topic,
       affectedStudentsCount: members.length,
     };
   }
@@ -2863,26 +2991,61 @@ export class DBStorage {
         const isZip = data.length >= 2 && data[0] === 0x50 && data[1] === 0x4B;
         if (isZip) {
           const zip = await JSZip.loadAsync(data);
+          const allEntries = Object.values(zip.files);
 
-          // Find file in root or any subfolder
-          const findZipFile = (name: string) => {
-            const direct = zip.file(name);
-            if (direct) return direct;
-            const matches = zip.file(new RegExp(`(^|/)${name}$`, "i"));
-            return matches && matches.length > 0 ? matches[0] : null;
+          let fileEntryCount = 0;
+          let declaredTotalBytes = 0;
+          const allowedFiles = new Map<string, JSZip.JSZipObject>();
+
+          for (const entry of allEntries) {
+            if (entry.dir) continue;
+            const normalizedName = entry.name.replace(/\\/g, "/");
+            if (
+              normalizedName.startsWith("/") ||
+              normalizedName.includes("..") ||
+              normalizedName.includes("\0") ||
+              !ALLOWED_BACKUP_ENTRY_RE.test(normalizedName)
+            ) {
+              throw new Error(`Disallowed backup archive entry: ${entry.name}`);
+            }
+
+            fileEntryCount++;
+            if (fileEntryCount > MAX_BACKUP_ZIP_ENTRIES) {
+              throw new Error(`Backup archive exceeds maximum allowed entry count (${MAX_BACKUP_ZIP_ENTRIES})`);
+            }
+
+            const declaredSize = Number((entry as any)?._data?.uncompressedSize ?? 0);
+            if (Number.isFinite(declaredSize) && declaredSize > 0) {
+              declaredTotalBytes += declaredSize;
+              if (declaredTotalBytes > MAX_BACKUP_UNCOMPRESSED_BYTES) {
+                throw new Error("Backup archive uncompressed size exceeds maximum limit (50MB)");
+              }
+            }
+
+            allowedFiles.set(normalizedName.toLowerCase(), entry);
+          }
+
+          let actualTotalBytes = 0;
+          const readEntryChecked = async (entry: JSZip.JSZipObject): Promise<string> => {
+            const content = await entry.async("string");
+            actualTotalBytes += Buffer.byteLength(content, "utf-8");
+            if (actualTotalBytes > MAX_BACKUP_UNCOMPRESSED_BYTES) {
+              throw new Error("Backup archive uncompressed content exceeds maximum limit (50MB)");
+            }
+            return content;
           };
 
-          const fullBackupFile = findZipFile("portal_full_backup.json");
+          const fullBackupFile = allowedFiles.get("portal_full_backup.json");
           if (fullBackupFile) {
-            const content = await fullBackupFile.async("string");
+            const content = await readEntryChecked(fullBackupFile);
             return JSON.parse(content);
           }
 
-          // Reconstruct from tables/ or root or nested
+          // Reconstruct from tables/
           const readTable = async (name: string) => {
-            const f = findZipFile(`tables/${name}.json`) || findZipFile(`${name}.json`);
+            const f = allowedFiles.get(`tables/${name}.json`);
             if (f) {
-              const text = await f.async("string");
+              const text = await readEntryChecked(f);
               return JSON.parse(text);
             }
             return [];
@@ -2900,6 +3063,9 @@ export class DBStorage {
             userNotificationPreferences: await readTable("user_notification_preferences"),
           };
         } else {
+          if (data.length > MAX_BACKUP_UNCOMPRESSED_BYTES) {
+            throw new Error("Backup payload exceeds maximum allowed size (50MB)");
+          }
           const text = data.toString("utf-8");
           return JSON.parse(text);
         }
@@ -2942,8 +3108,80 @@ export class DBStorage {
     emit("parsing", 10, "Decompressing archive & validating manifest...", "Parsing backup file structure");
     const payload = await this.parseBackupPayload(data);
 
+    if (!payload || typeof payload !== "object") {
+      throw new Error("Invalid import payload: expected an object");
+    }
+
     if (!payload.users && !payload.studentGroups && !payload.projectTopics && !payload.studentProjects) {
       throw new Error("Invalid import payload: missing required database entities");
+    }
+
+    // Validate all present table properties are arrays BEFORE any snapshot/TRUNCATE
+    const tableProps = [
+      "users",
+      "studentGroups",
+      "studentGroupMembers",
+      "projectTopics",
+      "studentProjects",
+      "projectAssessments",
+      "projectMilestones",
+      "notifications",
+      "userNotificationPreferences",
+    ] as const;
+
+    for (const prop of tableProps) {
+      if (payload[prop] !== undefined && payload[prop] !== null && !Array.isArray(payload[prop])) {
+        throw new Error(`Invalid import payload: "${prop}" must be an array`);
+      }
+    }
+
+    // Validate every user row (username, role, and sanitized GitHub URLs)
+    const validRoles = new Set<string>(Object.values(UserRole));
+    const validatedUsers: any[] = [];
+    if (Array.isArray(payload.users)) {
+      for (let i = 0; i < payload.users.length; i++) {
+        const user = payload.users[i];
+        if (!user || typeof user !== "object") {
+          throw new Error(`Invalid import payload: users[${i}] must be an object`);
+        }
+        if (typeof user.username !== "string" || !user.username.trim()) {
+          throw new Error(`Invalid import payload: users[${i}] is missing a valid non-empty username`);
+        }
+        if (typeof user.role !== "string" || !validRoles.has(user.role)) {
+          throw new Error(`Invalid import payload: users[${i}] has invalid role "${String(user.role)}"`);
+        }
+
+        let githubUsername: string | null = user.githubUsername ? String(user.githubUsername).trim() : null;
+        let githubProfileUrl: string | null = null;
+        let githubRepoUrl: string | null = null;
+        let githubEmail: string | null = null;
+
+        if (githubUsername) {
+          try {
+            const normalized = normalizeGithubProfile({
+              githubUsername,
+              githubProfileUrl: user.githubProfileUrl ?? null,
+              githubRepoUrl: user.githubRepoUrl ?? null,
+              githubEmail: user.githubEmail ?? null,
+            });
+            githubUsername = normalized.githubUsername;
+            githubProfileUrl = normalized.githubProfileUrl;
+            githubRepoUrl = normalized.githubRepoUrl;
+            githubEmail = normalized.githubEmail;
+          } catch {
+            throw new Error(`Invalid import payload: users[${i}] has invalid GitHub profile data`);
+          }
+        }
+
+        validatedUsers.push({
+          ...user,
+          username: user.username.trim(),
+          githubUsername,
+          githubProfileUrl,
+          githubRepoUrl,
+          githubEmail,
+        });
+      }
     }
 
     // 2. Automated Pre-Restore Safety Snapshot (ensures zero data loss)
@@ -3021,7 +3259,7 @@ export class DBStorage {
         await batchInsert(studentGroups, cleanGroups, "Student Project Teams", 35, 45);
 
         // 2. users (foreign key to student_groups.id is now guaranteed to exist!)
-        const cleanUsers = (payload.users || []).map((user: any) => ({
+        const cleanUsers = validatedUsers.map((user: any) => ({
           id: user.id,
           username: user.username,
           password: user.password,
@@ -3907,7 +4145,7 @@ export class DBStorage {
 
     const data = rows.map(r => ({
       ...r.topic,
-      submittedBy: r.submitter as any,
+      submittedBy: stripSensitiveUserFields(r.submitter) as any,
       isAllotted: allottedTopicIds.includes(r.topic.id)
     } as any as ProjectTopic));
     
@@ -3958,7 +4196,7 @@ export class DBStorage {
     if (allFacultyIds.length > 0) {
       allFaculty = await db.select().from(users).where(inArray(users.id, allFacultyIds));
     }
-    const facultyMap = new Map(allFaculty.map(s => [s.id, s]));
+    const facultyMap = new Map(allFaculty.map(s => [s.id, stripSensitiveUserFields(s)]));
 
     const data = rows.map(r => {
       const groupSupId = groupSupervisorMap.get(r.student.id);
@@ -3966,7 +4204,7 @@ export class DBStorage {
                          (r.topic.submittedById ? facultyMap.get(r.topic.submittedById) : undefined);
       return {
         ...(r.project as StudentProject),
-        student: r.student as User,
+        student: stripSensitiveUserFields(r.student) as User,
         supervisor,
         topic: {
           ...(r.topic as ProjectTopic),

@@ -1,6 +1,7 @@
 import { Router, Request, Response } from "express";
 import passport from "passport";
 import { DBStorage } from "../db-storage";
+import { authLimiter } from "../auth";
 import { isAuthenticatedRequest } from "./utils";
 
 export function registerAuthRoutes(router: Router, storage: DBStorage) {
@@ -15,7 +16,7 @@ export function registerAuthRoutes(router: Router, storage: DBStorage) {
     //   registration must go through `/api/register`, which enforces the
     //   single-Admin/single-Coordinator rule and enrollment validation.
     // - `/auth/login` strips the password hash before responding.
-    router.post("/auth/login", passport.authenticate("local"), (req: Request, res: Response) => {
+    router.post("/auth/login", authLimiter, passport.authenticate("local"), (req: Request, res: Response) => {
         if (!isAuthenticatedRequest(req)) {
             return res.status(401).json({ message: "Authentication failed" });
         }

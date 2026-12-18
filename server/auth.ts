@@ -13,7 +13,7 @@ import { z } from "zod";
  * Rate limiter for authentication endpoints (login, register).
  * Limits failed attempts per IP to mitigate brute-force attacks without blocking legitimate users.
  */
-const authLimiter = rateLimit({
+export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 30,
   skipSuccessfulRequests: true,
@@ -28,9 +28,24 @@ let ephemeralDevSecret: string | null = null;
  * Resolves the Express session HMAC secret.
  * Production requires an explicit SESSION_SECRET; development generates a per-process secret.
  */
+const PLACEHOLDER_SESSION_SECRET = "change-me-to-a-secure-random-string";
+
 export function getSessionSecret(): string {
-  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length > 0) {
-    return process.env.SESSION_SECRET;
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (configured && configured.length > 0) {
+    if (process.env.NODE_ENV === "production") {
+      if (configured === PLACEHOLDER_SESSION_SECRET) {
+        throw new Error(
+          "FATAL: SESSION_SECRET is set to the default placeholder value. Configure a strong random secret in production."
+        );
+      }
+      if (configured.length < 32) {
+        throw new Error(
+          "FATAL: SESSION_SECRET must be at least 32 characters long in production."
+        );
+      }
+    }
+    return process.env.SESSION_SECRET!;
   }
   if (process.env.NODE_ENV === "production") {
     throw new Error("FATAL: SESSION_SECRET environment variable must be configured in production.");
@@ -56,34 +71,35 @@ export async function hashPassword(password: string) {
   return `${buf.toString("hex")}.${salt}`;
 }
 
+const SCRYPT_HASH_PATTERN = /^[0-9a-f]{128}\.[0-9a-f]{32}$/i;
+
 export async function comparePasswords(supplied: string, stored: string): Promise<boolean> {
   if (!supplied || !stored) return false;
 
-  try {
-    if (stored.includes(".")) {
+  if (SCRYPT_HASH_PATTERN.test(stored)) {
+    try {
       const [hashed, salt] = stored.split(".");
-      if (hashed && salt) {
-        const hashedBuf = Buffer.from(hashed, "hex");
-        const suppliedBuf = (await scryptAsync(supplied, salt, 64)) as Buffer;
-        if (hashedBuf.length === suppliedBuf.length && timingSafeEqual(hashedBuf, suppliedBuf)) {
-          return true;
-        }
-      }
+      const hashedBuf = Buffer.from(hashed, "hex");
+      const suppliedBuf = (await scryptAsync(supplied, salt, 64)) as Buffer;
+      return hashedBuf.length === suppliedBuf.length && timingSafeEqual(hashedBuf, suppliedBuf);
+    } catch (err) {
+      console.error("Error evaluating hashed password:", err);
+      return false;
     }
-  } catch (err) {
-    console.error("Error evaluating hashed password:", err);
   }
 
-  // Fallback for legacy or unhashed plaintext passwords in database
+  // Fallback for legacy unhashed plaintext passwords in database (timing-safe comparison)
   try {
-    if (stored === supplied) {
-      return true;
+    const storedBuf = Buffer.from(stored, "utf8");
+    const suppliedBuf = Buffer.from(supplied, "utf8");
+    if (storedBuf.length !== suppliedBuf.length) {
+      return false;
     }
+    return timingSafeEqual(storedBuf, suppliedBuf);
   } catch (err) {
     console.error("Error evaluating plaintext password match:", err);
+    return false;
   }
-
-  return false;
 }
 
 // Role-based authorization middleware
@@ -110,10 +126,15 @@ export function setupAuth(app: Express, storage: DBStorage) {
     rolling: true, // Extend session on every request (inactivity timeout)
     cookie: {
       maxAge: 15 * 60 * 1000, // 15 minutes inactivity limit
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.COOKIE_SECURE === "true",
     }
   };
 
-  app.set("trust proxy", 1);
+  if (process.env.TRUST_PROXY === "1") {
+    app.set("trust proxy", 1);
+  }
   app.use(session(sessionSettings));
   app.use(passport.initialize());
   app.use(passport.session());
@@ -186,54 +207,59 @@ export function setupAuth(app: Express, storage: DBStorage) {
     }
   });
 
+  const registerSchema = z.object({
+    username: z.string().trim().min(3).max(64),
+    password: z.string().min(8).max(128),
+    email: z.string().trim().email().max(255),
+    firstName: z.string().trim().min(1).max(100),
+    lastName: z.string().trim().min(1).max(100),
+    mobile: z.string().trim().max(20).optional(),
+    course: z.string().trim().max(50).optional(),
+    enrollmentNumber: z.string().trim().min(1).max(64),
+    department: z.string().trim().max(100).optional(),
+  }).strict();
+
   app.post("/api/register", authLimiter, async (req, res, next) => {
     try {
-      const existingUser = await storage.getUserByUsername(req.body.username);
+      if (process.env.ALLOW_SELF_REGISTRATION !== "true") {
+        return res.status(403).json({ message: "Registration is currently closed" });
+      }
+
+      const parsed = registerSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          message: parsed.error.errors[0]?.message || "Invalid registration details",
+          errors: parsed.error.errors,
+        });
+      }
+
+      const safeData = parsed.data;
+
+      const existingUser = await storage.getUserByUsername(safeData.username);
       if (existingUser) {
         return res.status(400).json({ message: "Username already exists" });
       }
 
-      // Check if trying to register as Admin or Coordinator
-      if (req.body.role === UserRole.ADMIN || req.body.role === UserRole.COORDINATOR) {
-        // Check if an admin or coordinator already exists
-        const users = await storage.getAllUsers();
-        const existingAdmin = users.find(u => u.role === UserRole.ADMIN);
-        const existingCoordinator = users.find(u => u.role === UserRole.COORDINATOR);
-
-        if (req.body.role === UserRole.ADMIN && existingAdmin) {
-          return res.status(403).json({
-            message: "An Admin account already exists. Only one Admin account is allowed in the system."
-          });
-        }
-
-        if (req.body.role === UserRole.COORDINATOR && existingCoordinator) {
-          return res.status(403).json({
-            message: "A Coordinator account already exists. Only one Coordinator account is allowed in the system."
-          });
-        }
+      // Check for duplicate enrollment number
+      const existingEnrollment = await storage.getUserByEnrollmentNumber(safeData.enrollmentNumber);
+      if (existingEnrollment) {
+        return res.status(400).json({
+          message: "This enrollment number is already registered"
+        });
       }
 
-      // Add enrollment number validation for students
-      if (req.body.role === UserRole.STUDENT) {
-        if (!req.body.enrollmentNumber) {
-          return res.status(400).json({
-            message: "Enrollment number is required for student registration"
-          });
-        }
-
-        // Check for duplicate enrollment number
-        const existingEnrollment = await storage.getUserByEnrollmentNumber(req.body.enrollmentNumber);
-        if (existingEnrollment) {
-          return res.status(400).json({
-            message: "This enrollment number is already registered"
-          });
-        }
-      }
-
-      const hashedPassword = await hashPassword(req.body.password);
+      const hashedPassword = await hashPassword(safeData.password);
       const user = await storage.createUser({
-        ...req.body,
+        username: safeData.username,
         password: hashedPassword,
+        email: safeData.email,
+        firstName: safeData.firstName,
+        lastName: safeData.lastName,
+        mobile: safeData.mobile,
+        course: safeData.course,
+        enrollmentNumber: safeData.enrollmentNumber,
+        department: safeData.department,
+        role: UserRole.STUDENT,
       });
 
       req.login(user, (err) => {

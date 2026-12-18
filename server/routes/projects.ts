@@ -2,7 +2,7 @@ import { Router, Request, Response } from "express";
 import { DBStorage } from "../db-storage";
 import { UserRole, insertProjectAssessmentSchema } from "@shared/schema";
 import { requireRole } from "../auth";
-import { isAuthenticatedRequest, parsePositiveIntParam } from "./utils";
+import { isAuthenticatedRequest, parsePositiveIntParam, sanitizeProject, sanitizeTopic, sanitizeUser } from "./utils";
 import { z } from "zod";
 
 export function registerProjectRoutes(router: Router, storage: DBStorage) {
@@ -14,7 +14,7 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
 
         try {
             const projects = await storage.getStudentProjects(req.user.id);
-            res.json(projects);
+            res.json(projects.map(p => sanitizeProject(p)));
         } catch (error) {
             res.status(500).json({ message: "Failed to fetch your projects" });
         }
@@ -47,13 +47,35 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
 
     // Get all projects (for coordinators, admins, and supervisors)
     router.get("/api/projects", requireRole([UserRole.COORDINATOR, UserRole.ADMIN, UserRole.SUPERVISOR]), async (req: Request, res: Response) => {
+        if (!isAuthenticatedRequest(req)) {
+            return res.status(401).json({ message: "Unauthorized" });
+        }
+
         try {
             const courseFilter = req.query.course as string | undefined;
             const page = parseInt(req.query.page as string) || 1;
             const limit = req.query.limit === "all" ? 10000 : (parseInt(req.query.limit as string) || 50);
 
+            if (req.user.role === UserRole.SUPERVISOR) {
+                const supervisedStudentIds = await storage.getSupervisedStudentIds(req.user.id);
+                const allProjects = await storage.getAllProjects(courseFilter);
+                const scopedProjects = allProjects.filter(p =>
+                    supervisedStudentIds.has(p.studentId) ||
+                    p.supervisor?.id === req.user.id ||
+                    p.topic?.submittedById === req.user.id
+                );
+                const total = scopedProjects.length;
+                const totalPages = Math.ceil(total / limit);
+                const offset = (page - 1) * limit;
+                const data = scopedProjects.slice(offset, offset + limit).map(p => sanitizeProject(p));
+                return res.json({ data, total, page, limit, totalPages });
+            }
+
             const paginatedProjects = await storage.getPaginatedProjects(page, limit, courseFilter);
-            res.json(paginatedProjects);
+            res.json({
+                ...paginatedProjects,
+                data: paginatedProjects.data.map(p => sanitizeProject(p)),
+            });
         } catch (error) {
             res.status(500).json({ message: "Failed to fetch projects" });
         }
@@ -92,7 +114,7 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
                 return project.topic?.submittedById === req.user.id;
             });
 
-            res.json(supervisorProjects);
+            res.json(supervisorProjects.map(p => sanitizeProject(p)));
         } catch (error) {
             console.error('Error fetching supervisor projects:', error);
             res.status(500).json({ message: "Failed to fetch supervisor projects" });
@@ -213,7 +235,7 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
                 status: status as string
             });
 
-            res.json(projects);
+            res.json(projects.map(p => sanitizeProject(p)));
         } catch (error) {
             res.status(500).json({ message: "Failed to search projects" });
         }
@@ -221,6 +243,10 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
 
     // Generate a detailed project report for a specific project
     router.get("/api/reports/projects/:id", requireRole([UserRole.COORDINATOR, UserRole.ADMIN, UserRole.SUPERVISOR]), async (req: Request, res: Response) => {
+        if (!isAuthenticatedRequest(req)) {
+            return res.status(401).json({ message: "Unauthorized" });
+        }
+
         try {
             const projectId = parsePositiveIntParam(req.params.id);
             if (!projectId) {
@@ -231,6 +257,13 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
             const project = await storage.getStudentProject(projectId);
             if (!project) {
                 return res.status(404).json({ message: "Project not found" });
+            }
+
+            if (req.user.role === UserRole.SUPERVISOR) {
+                const isAssigned = await storage.isSupervisorForProject(req.user.id, project);
+                if (!isAssigned) {
+                    return res.status(403).json({ message: "You are not authorized to view this project report" });
+                }
             }
 
             // Get topic details
@@ -253,16 +286,12 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
             // Get assessments
             const assessments = await storage.getProjectAssessments(projectId);
 
-            // Sanitize sensitive information
-            const { password: studentPassword, ...studentData } = student;
-            const { password: supervisorPassword, ...supervisorData } = supervisor || {};
-
-            // Compile report
+            // Compile report with sanitized user records (including topic.submittedBy)
             const report = {
                 project,
-                topic,
-                student: studentData,
-                supervisor: supervisorData,
+                topic: sanitizeTopic(topic),
+                student: sanitizeUser(student),
+                supervisor: supervisor ? sanitizeUser(supervisor) : null,
                 milestones,
                 assessments,
                 generatedAt: new Date(),

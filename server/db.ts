@@ -78,15 +78,23 @@ const databaseUrl = usingDatabaseUrl
   ? process.env.DATABASE_URL!
   : `postgres://${encodeURIComponent(dbConfig.user)}:${encodeURIComponent(dbConfig.password)}@${dbConfig.host}:${dbConfig.port}/${dbConfig.database}`;
 
+const dbSslConfig =
+  process.env.DB_SSL === 'true'
+    ? {
+        rejectUnauthorized: true,
+        ...(process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA } : {}),
+      }
+    : false;
+
 // Initialize postgres client for Drizzle
-const client = postgres(databaseUrl);
+const client = postgres(databaseUrl, !usingDatabaseUrl && dbSslConfig ? { ssl: dbSslConfig } : undefined);
 export const db = drizzle(client, { schema });
 
 // Initialize pg Pool for session store with 5s connection timeout
 export const pool = new Pool(
   usingDatabaseUrl
     ? { connectionString: databaseUrl, connectionTimeoutMillis: 5000 }
-    : { ...dbConfig, connectionTimeoutMillis: 5000 }
+    : { ...dbConfig, connectionTimeoutMillis: 5000, ...(dbSslConfig ? { ssl: dbSslConfig } : {}) }
 );
 
 pool.on('error', (err) => {

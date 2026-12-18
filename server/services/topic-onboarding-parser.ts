@@ -13,6 +13,9 @@ export interface IParsedTopicFileResult {
   errors?: string[];
 }
 
+const MAX_WORKBOOK_SHEETS = 10;
+const MAX_ROWS_PER_SHEET = 10000;
+
 /**
  * Parse project topic suggestions Excel file (.xlsx or .xls)
  * Handles Google Forms response sheets with 5 topics per faculty row.
@@ -33,10 +36,21 @@ export function parseTopicOnboardingFile(fileBuffer: Buffer): IParsedTopicFileRe
       result.message = "The uploaded Excel workbook contains no sheets.";
       return result;
     }
+    if (workbook.SheetNames.length > MAX_WORKBOOK_SHEETS) {
+      result.success = false;
+      result.message = `Workbook exceeds maximum allowed limit of ${MAX_WORKBOOK_SHEETS} sheets.`;
+      return result;
+    }
 
     const firstSheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[firstSheetName];
     const rawData: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+
+    if (rawData.length > MAX_ROWS_PER_SHEET) {
+      result.success = false;
+      result.message = `Sheet "${firstSheetName}" exceeds maximum allowed limit of ${MAX_ROWS_PER_SHEET} rows.`;
+      return result;
+    }
 
     if (rawData.length < 2) {
       result.success = false;

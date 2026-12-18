@@ -54,6 +54,7 @@ export default function SystemManagement() {
     // Import State & Pre-flight Inspection
     const [importDialogOpen, setImportDialogOpen] = useState(false);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [importPassword, setImportPassword] = useState("");
     const [preview, setPreview] = useState<IBackupPreview | null>(null);
     const [isInspecting, setIsInspecting] = useState(false);
 
@@ -99,21 +100,52 @@ export default function SystemManagement() {
             const sizeKB = (file.size / 1024).toFixed(1);
 
             if (isZip) {
+                const MAX_ZIP_ENTRIES = 50;
+                const MAX_ZIP_UNCOMPRESSED_BYTES = 50 * 1024 * 1024; // 50MB
+                const ALLOWED_ENTRY_RE = /^(?:manifest\.json|portal_full_backup\.json|database_dump\.sql|backup_recovery\.sql|tables\/[a-z0-9_]+\.json)$/i;
+
                 const JSZip = (await import("jszip")).default;
                 const zip = await JSZip.loadAsync(file);
+                const entries = Object.values(zip.files);
+
+                let fileEntryCount = 0;
+                let declaredTotalBytes = 0;
+                for (const entry of entries) {
+                    if (entry.dir) continue;
+                    const normalizedName = entry.name.replace(/\\/g, "/");
+                    if (
+                        normalizedName.startsWith("/") ||
+                        normalizedName.includes("..") ||
+                        normalizedName.includes("\0") ||
+                        !ALLOWED_ENTRY_RE.test(normalizedName)
+                    ) {
+                        throw new Error(`Disallowed archive entry: ${entry.name}`);
+                    }
+                    fileEntryCount++;
+                    if (fileEntryCount > MAX_ZIP_ENTRIES) {
+                        throw new Error(`Archive exceeds maximum allowed entry count (${MAX_ZIP_ENTRIES})`);
+                    }
+                    const declaredSize = Number((entry as any)?._data?.uncompressedSize ?? 0);
+                    if (Number.isFinite(declaredSize) && declaredSize > 0) {
+                        declaredTotalBytes += declaredSize;
+                        if (declaredTotalBytes > MAX_ZIP_UNCOMPRESSED_BYTES) {
+                            throw new Error("Archive uncompressed size exceeds maximum limit (50MB)");
+                        }
+                    }
+                }
+
                 let metadata: any = null;
                 let recordCounts: any = {};
 
-                const findFile = (name: string) => {
-                    const direct = zip.file(name);
-                    if (direct) return direct;
-                    const matches = zip.file(new RegExp(`(^|/)${name}$`, "i"));
-                    return matches && matches.length > 0 ? matches[0] : null;
-                };
-
-                const manifestFile = findFile("manifest.json");
+                const manifestFile = Object.values(zip.files).find(
+                    (entry) => !entry.dir && entry.name.replace(/\\/g, "/").toLowerCase() === "manifest.json"
+                ) || null;
                 if (manifestFile) {
                     const manifestText = await manifestFile.async("string");
+                    const manifestBytes = new TextEncoder().encode(manifestText).length;
+                    if (manifestBytes > MAX_ZIP_UNCOMPRESSED_BYTES) {
+                        throw new Error("Manifest entry exceeds maximum uncompressed size limit (50MB)");
+                    }
                     metadata = JSON.parse(manifestText);
                     recordCounts = metadata.recordCounts || {};
                 }
@@ -205,6 +237,10 @@ export default function SystemManagement() {
             setImportError("Please select a backup file to proceed.");
             return;
         }
+        if (!importPassword) {
+            setImportError("Please enter your admin password to confirm.");
+            return;
+        }
 
         setIsImporting(true);
         setImportError(null);
@@ -223,6 +259,7 @@ export default function SystemManagement() {
         try {
             const formData = new FormData();
             formData.append("file", selectedFile);
+            formData.append("password", importPassword);
 
             const response = await fetch("/api/admin/import?stream=true", {
                 method: "POST",
@@ -270,6 +307,7 @@ export default function SystemManagement() {
                                     addLog(update.message, update.stage);
                                     if (update.stage === "complete" || update.success) {
                                         setImportSuccess(true);
+                                        setImportPassword("");
                                     }
                                 } catch (parseErr: any) {
                                     if (parseErr.message && !parseErr.message.includes("JSON")) {
@@ -290,6 +328,7 @@ export default function SystemManagement() {
                 });
                 addLog("Restoration finished successfully", "complete");
                 setImportSuccess(true);
+                setImportPassword("");
             }
 
             queryClient.invalidateQueries();
@@ -452,6 +491,7 @@ export default function SystemManagement() {
                             setImportDialogOpen(open);
                             if (!open) {
                                 setSelectedFile(null);
+                                setImportPassword("");
                                 setPreview(null);
                                 setImportError(null);
                                 setImportSuccess(false);
@@ -741,6 +781,17 @@ export default function SystemManagement() {
                                                 </div>
                                             )}
 
+                                            <div className="space-y-2">
+                                                <label className="text-sm font-medium">Admin Password</label>
+                                                <Input
+                                                    type="password"
+                                                    placeholder="Enter admin password to confirm restore"
+                                                    aria-label="Admin Password for Restore"
+                                                    value={importPassword}
+                                                    onChange={(e) => setImportPassword(e.target.value)}
+                                                />
+                                            </div>
+
                                             <div className="flex items-start gap-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-700 dark:text-emerald-300">
                                                 <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
                                                 <span>
@@ -749,10 +800,13 @@ export default function SystemManagement() {
                                             </div>
                                         </div>
                                         <DialogFooter>
-                                            <Button variant="outline" onClick={() => setImportDialogOpen(false)}>Cancel</Button>
+                                            <Button variant="outline" onClick={() => {
+                                                setImportPassword("");
+                                                setImportDialogOpen(false);
+                                            }}>Cancel</Button>
                                             <Button
                                                 onClick={handleRestore}
-                                                disabled={!selectedFile || isInspecting}
+                                                disabled={!selectedFile || !importPassword || isInspecting}
                                             >
                                                 Confirm & Restore
                                             </Button>

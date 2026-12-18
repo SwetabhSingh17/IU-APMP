@@ -1,7 +1,7 @@
 # Requirements: IU-APMP (Integral University Academic Project Management Portal)
 
 **Defined:** 2026-10-06
-**Version:** v2.4.0
+**Version:** v2.4.1
 **Core Value:** Streamline and govern the academic project lifecycle with strict course isolation (BCA vs MCA), balanced faculty mentorship workload limits, and transparent real-time status reflection across all departmental stakeholders.
 
 ## Completed Requirements (Archived in v2.1.0)
@@ -34,7 +34,7 @@ See [milestones/v2.1.0-REQUIREMENTS.md](milestones/v2.1.0-REQUIREMENTS.md) for f
 
 ### Security & Access Control
 
-- [ ] **SEC-01**: Server-side registration closure toggle in `/api/register` rejects unauthorized registration requests
+- [x] **SEC-01**: Server-side registration closure toggle in `/api/register` rejects unauthorized registration requests *(completed in v2.4.1 via `ALLOW_SELF_REGISTRATION`)*
 - [ ] **SEC-02**: Server-side input sanitization cleans user text fields (topic descriptions, student feedback) before persistence
 
 ### System Observability & Activity
@@ -82,7 +82,7 @@ Explicitly excluded. Documented to prevent scope creep.
 | BACKUP-01 | Phase 1 | Complete |
 | BACKUP-02 | Phase 1 | Complete |
 | BACKUP-03 | Phase 1 | Complete |
-| SEC-01 | Phase 2 | Pending |
+| SEC-01 | Phase 2 | Complete (v2.4.1) |
 | SEC-02 | Phase 2 | Pending |
 | AUDIT-01 | Phase 3 | Complete |
 | AUDIT-02 | Phase 3 | Complete |
@@ -95,4 +95,4 @@ Explicitly excluded. Documented to prevent scope creep.
 - Unmapped: 0
 
 ---
-*Last updated: 2026-10-06 after archiving Milestone v2.1.0*
+*Last updated: 2026-12-19 for v2.4.1 security patch release*

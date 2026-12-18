@@ -60,6 +60,9 @@ function normalizeHeaderText(text: string): string {
     .replace(/[^a-z0-9]/g, "");
 }
 
+const MAX_WORKBOOK_SHEETS = 10;
+const MAX_ROWS_PER_SHEET = 10000;
+
 /**
  * Parses a multi-sheet Excel file extracting student details and project teams.
  * Uses ExcelJS for robust handling of large workbooks and merged cell structures.
@@ -71,6 +74,15 @@ export async function parseStudentOnboardingExcel(fileBuffer: Buffer): Promise<{
   // Initialize ExcelJS workbook
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(fileBuffer);
+
+  if (workbook.worksheets.length > MAX_WORKBOOK_SHEETS) {
+    throw new Error(`Workbook exceeds maximum allowed limit of ${MAX_WORKBOOK_SHEETS} sheets.`);
+  }
+  for (const ws of workbook.worksheets) {
+    if (ws.rowCount > MAX_ROWS_PER_SHEET) {
+      throw new Error(`Sheet "${ws.name}" exceeds maximum allowed limit of ${MAX_ROWS_PER_SHEET} rows.`);
+    }
+  }
 
   const students: IStudentOnboardingRow[] = [];
   const processedSheetNames: string[] = [];

@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { UserRole, ProjectMilestone, StudentProject, ProjectTopic, User } from "@shared/schema";
 import Modal from "@/components/ui/modal";
-import axios, { AxiosResponse } from "axios";
 
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";

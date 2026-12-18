@@ -2,7 +2,7 @@ import { Router, Request, Response } from "express";
 import { DBStorage } from "../db-storage";
 import { UserRole } from "@shared/schema";
 import { requireRole } from "../auth";
-import { isAuthenticatedRequest, parsePositiveIntParam } from "./utils";
+import { isAuthenticatedRequest, parsePositiveIntParam, sanitizeTopic } from "./utils";
 
 export function registerGroupRoutes(router: Router, storage: DBStorage) {
     // Create a new student group
@@ -505,7 +505,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
 
             res.json({
                 message: `Project topic updated successfully to "${result.topic.title}". ${result.affectedStudentsCount} student(s) notified.`,
-                ...result
+                ...result,
+                topic: sanitizeTopic(result.topic),
             });
         } catch (error: any) {
             console.error("Error updating group topic:", error);

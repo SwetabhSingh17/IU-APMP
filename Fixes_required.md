@@ -25,6 +25,7 @@ This document outlines suggested architectural, security, and maintenance improv
   - [8. Extended Administrative Capabilities](#8-extended-administrative-capabilities)
   - [9. Frontend Polish](#9-frontend-polish)
 - [✅ Resolved Issues & Release Changelog](#resolved-issues--release-changelog)
+  - [v2.4.1 - Security Patch (Completed)](#v241---security-patch-completed)
   - [v2.4.0 - Completed & Verified](#v240---completed--verified)
   - [v2.3.3 - Completed](#v233---completed)
   - [v2.3.2 - Completed & Verified](#v232---completed--verified)
@@ -56,69 +57,19 @@ This document outlines suggested architectural, security, and maintenance improv
 
 ### 🔴 Critical Priority
 
-- [ ] **Unauthenticated Access + Password Hash & PII Exposure on `GET /api/topics/:id`** — `server/routes/topics.ts:218-244`, `server/db-storage.ts:740-747` — **OPEN**
-  - **Issue:** `GET /api/topics/:id` lacks a top-level authentication guard (`isAuthenticatedRequest` only wraps student course isolation at `server/routes/topics.ts:231`), and `DBStorage.getProjectTopic()` (`server/db-storage.ts:740-747`) attaches the full `users` row (including scrypt `password` hash, `username`, `email`, `mobile`, `empId`/`enrollmentNumber`, and `forcePasswordReset`) as `topic.submittedBy`, enabling unauthenticated hash/PII exposure and course-isolation bypass.
-  - **Fix:** Require `isAuthenticatedRequest(req)` (return `401`), block students from viewing non-approved topics they did not submit, and project `submittedBy` to safe public fields (`id`, `firstName`, `lastName`, `prefix`, `department`, `designation`).
-
-- [ ] **Client-Only Registration Gate + Mass Assignment + Role Escalation on `POST /api/register`** — `server/auth.ts:189-247`, `client/src/pages/auth-page.tsx:52,244-273`, `shared/schema.ts:79-84`, `server/db-storage.ts:103-106` — **OPEN**
-  - **Issue:** `IS_REGISTRATION_OPEN = false` (`client/src/pages/auth-page.tsx:52`) is enforced only in the React UI overlay while keeping the registration form mounted in DOM (`lines 244-273`). `POST /api/register` in `setupAuth()` (`server/auth.ts:189-247`) remains open server-side, spreads unvalidated `...req.body` into `storage.createUser()` (allowing mass assignment of fields such as `id`, `groupId`, `isDeleted`, `forcePasswordReset`, `empId`, `designation` with no password validation), permits unauthenticated `supervisor` registration, and permits `coordinator` registration whenever no coordinator exists (`initializeDefaultUser()` only seeds `admin`).
-  - **Fix:** Enforce a server-side registration gate (e.g., `ALLOW_SELF_REGISTRATION=true` env flag, returning `403` otherwise), validate `req.body` with a strict Zod schema picking only safe fields, force `role = UserRole.STUDENT` for self-registration, and remove registration form JSX when disabled.
+*No open critical-priority issues currently tracked.* (Both Critical #1 and Critical #2 were resolved in [v2.4.1](#v241---security-patch-completed).)
 
 ---
 
 ### 🟠 High Priority
 
-- [ ] **Plaintext Fallback in `comparePasswords()` Accepts Raw `hash.salt` Strings** — `server/auth.ts:59-87` — **OPEN**
-  - **Issue:** When `stored` contains `.` (a `hash.salt` scrypt record) and scrypt comparison fails, `comparePasswords(supplied, stored)` (`server/auth.ts:59-87`) falls through to `if (stored === supplied)` (`line 79`), allowing authentication using a leaked raw `hash.salt` string, and uses non-constant-time `===`.
-  - **Fix:** Only run legacy plaintext comparison (via `crypto.timingSafeEqual`) when `stored` does not match `/^[0-9a-f]{128}\.[0-9a-f]{32}$/i`, and return `false` immediately when a valid scrypt hash check fails.
+- [ ] **Known Vulnerable Dependencies (incl. `xlsx@0.18.5`)** *(Partial — unused `axios` import removed in v2.4.1)* — `package.json:82,92,109-112,142`, `package-lock.json`, `server/services/supervisor-onboarding-parser.ts:1,35`, `server/services/topic-onboarding-parser.ts:1,30`, `client/src/pages/track-progress.tsx:65` — **OPEN (PARTIAL)**
+  - **Issue:** `npm audit --json` reports vulnerabilities including `vite`, `proxy-addr` (via `express`), `shell-quote`, `xlsx@0.18.5` (Prototype Pollution `GHSA-4r6h-8v6p-xvw6` / CVE-2023-30533 & ReDoS `GHSA-5pgg-2g8v-p4x9` / CVE-2024-22363, no npm fix available), `ws`, `multer`, `zod`, and `unzipper`. *(The unused undeclared `axios` import in `client/src/pages/track-progress.tsx` was removed in v2.4.1.)*
+  - **Fix:** Upgrade `vite` (`>=6.4.6`), `ws` (`>=8.23.0`), `multer` (`>=2.5.0`), `express`/transitive `proxy-addr`, and `zod`; replace `xlsx` with `exceljs` across server parsers and `track-progress.tsx:65`.
 
-- [ ] **Password Hash & Full User Record Exposure Across Topic, Project, Group & Profile Endpoints** — `server/routes/users.ts:17-28`, `server/routes/topics.ts:11-20,24-88,123-136`, `server/routes/projects.ts:10-21,49-60,79-100,196-220,223-275`, `server/routes/groups.ts:478-514`, `server/db-storage.ts:730-732,753-806,978-1048,1238-1319,2004,2092,2355-2424,3890-3979` — **OPEN**
-  - **Issue:** Storage helpers (`getUserProfile`, `getTopicsForSupervisorApproval`, `getPendingTopics`, `getApprovedTopics`, `getPaginatedApprovedTopics`, `getStudentProjects`, `getAllProjects`, `getPaginatedProjects`, `updateStudentGroupTopic`, `searchProjects`) attach raw `users` rows (including `password` hashes, `username`, `forcePasswordReset`, `mobile`) to `submittedBy`, `student`, and `supervisor`, and routes return them verbatim (e.g., `GET /api/reports/projects/:id` at `server/routes/projects.ts:237` leaves `topic.submittedBy` unsanitized).
-  - **Fix:** Introduce a shared `sanitizeUser` / public projection helper in `server/db-storage.ts` and strip `password` and internal auth fields before returning any topic, project, group, or profile payload.
-
-- [ ] **IDOR / Supervisor Scope Leakage in Project & Report Endpoints** — `server/routes/projects.ts:49-60,223-275` — **OPEN**
-  - **Issue:** `GET /api/projects` (`server/routes/projects.ts:49-60`) permits `SUPERVISOR` via `requireRole` and returns all paginated projects institution-wide without filtering by `req.user.id`. `GET /api/reports/projects/:id` (`server/routes/projects.ts:223-275`) permits `SUPERVISOR` without calling `storage.isSupervisorForProject(req.user.id, project)`, exposing other supervisors' students' PII, milestones, and confidential assessment scores/feedback.
-  - **Fix:** Restrict `GET /api/projects` to `ADMIN`/`COORDINATOR` (or filter to supervised projects for `SUPERVISOR`), and enforce `storage.isSupervisorForProject()` on `GET /api/reports/projects/:id` for `SUPERVISOR` callers.
-
-- [ ] **Team-Lock Bypass, Grade/Project Deletion & Arbitrary `groupId` Overwrite in Group Invite Routes** — `server/routes/groups.ts:205-232`, `server/db-storage.ts:1778-1791,1849-1879` — **OPEN**
-  - **Issue:** `POST /api/groups/invite/:groupId/reject` (`server/routes/groups.ts:205-232`) calls `rejectGroupInvite` -> `removeStudentFromGroup(req.user.id, groupId)` (`server/db-storage.ts:1778-1791`) without verifying a `pending` invite row, letting already-accepted members clear `users.groupId = null` and delete their own `projectAssessments`, `projectMilestones`, and `studentProjects` (bypassing `POST /api/student-groups/:groupId/leave` at `groups.ts:303-307`). `POST /api/groups/invite/:groupId/accept` calls `acceptGroupInvite` (`db-storage.ts:1849-1879`), which unconditionally sets `users.groupId = groupId` and returns `true` even with no invite or an existing group.
-  - **Fix:** In `rejectGroupInvite`, atomically delete only `status = 'pending'` rows via `.returning()`, return `false` if none existed, and never wipe active projects/assessments; in `acceptGroupInvite`, verify a `pending` invite exists inside a transaction, confirm no existing accepted group, and enforce `maxSize` and course consistency.
-
-- [ ] **Coordinator Privilege Escalation & Mass Assignment in Admin User Routes** — `server/routes/admin.ts:353-462,465-624` — **OPEN**
-  - **Issue:** `PATCH /api/admin/users/:id` (`server/routes/admin.ts:480-493`) blocks Coordinators from targeting `ADMIN` accounts or setting `role: "admin"`, but fails to block modifying `COORDINATOR` accounts or assigning `role: "coordinator"` (unlike `DELETE /api/admin/users/:id:642` and `reset-password:676`). Both `POST /api/admin/users` (`lines 355, 440`) and `PATCH /api/admin/users/:id` (`lines 471, 595`) spread unvalidated `req.body` into `createUser`/`updateUser`, enabling mass assignment of `isDeleted`, `forcePasswordReset`, `groupId`, arbitrary `role` values, and timestamps.
-  - **Fix:** Enforce strict Zod schemas with explicit field allowlists on `POST`/`PATCH`, and block Coordinators from modifying `COORDINATOR` accounts or assigning the `COORDINATOR` role.
-
-- [ ] **Unvalidated Backup Deserialization & Missing Password Confirmation on `POST /api/admin/import`** — `server/routes/admin.ts:128-197`, `server/db-storage.ts:2923-3164` — **OPEN**
-  - **Issue:** Unlike `POST /api/admin/reset` (`server/routes/admin.ts:89-103`), `POST /api/admin/import` (`lines 128-197`) does not require admin password re-verification. `DBStorage.importData()` (`server/db-storage.ts:2923-3164`) truncates all live tables (`lines 2975-2980`) and inserts unvalidated entities via `.map(...)` without per-table `Array.isArray` checks or validation of `user.role`, password hash format, or `githubProfileUrl`/`githubRepoUrl`, before calling `initializeDefaultUser()` (`line 3155`).
-  - **Fix:** Require admin password confirmation on `POST /api/admin/import`, enforce ZIP decompression bounds in `parseBackupPayload()`, and validate the entire parsed backup payload against strict Zod schemas (array bounds, `UserRole` enum, GitHub URL regex, scrypt hash format) before truncating any tables.
-
-- [ ] **Unbounded Archive / Workbook Decompression & Upload Parser DoS** — `server/db-storage.ts:2858-2921`, `server/routes/admin.ts:11-14`, `server/services/onboarding-parser.ts:72-73,154`, `server/services/supervisor-onboarding-parser.ts:35,48`, `server/services/topic-onboarding-parser.ts:30,39`, `client/src/pages/system-management.tsx:101-132` — **OPEN**
-  - **Issue:** `multer` (`server/routes/admin.ts:11-14`) uses 25MB `memoryStorage()` with no `fileFilter`. `DBStorage.parseBackupPayload()` (`server/db-storage.ts:2858-2921`), `system-management.tsx:101-132` (`JSZip.loadAsync`), and the Excel onboarding parsers (`ExcelJS`/`XLSX` in `onboarding-parser.ts:72-73,154`, `supervisor-onboarding-parser.ts:35,48`, `topic-onboarding-parser.ts:30,39`) decompress untrusted `.zip`/`.xlsx` files completely into memory without limits on entry count, uncompressed byte size, compression ratio, sheet count, or row bounds (`onboarding-parser.ts:154` iterates up to `worksheet.rowCount`).
-  - **Fix:** Add `fileFilter` + magic-byte validation on uploads, enforce pre-decompression limits (max entries, max uncompressed size e.g. 50MB, max compression ratio e.g. 20x, streaming byte counter abort), allowlist backup ZIP entry names (`manifest.json`, `portal_full_backup.json`, `tables/*.json`), and cap sheet and row counts (e.g., max 10,000 rows).
-
-- [ ] **Known Vulnerable Dependencies (incl. `xlsx@0.18.5` & Undeclared `axios@1.8.4`)** — `package.json:82,92,109-112,142`, `package-lock.json`, `server/services/supervisor-onboarding-parser.ts:1,35`, `server/services/topic-onboarding-parser.ts:1,30`, `client/src/pages/track-progress.tsx:16,65` — **OPEN**
-  - **Issue:** `npm audit --json` reports 56 vulnerabilities (5 Critical, 29 High, 18 Moderate, 4 Low), including `vite@6.2.6` (WS arbitrary file read `GHSA-p9ff-h696-f583`, `.map` traversal, `server.fs.deny` bypasses), `proxy-addr@2.0.7` (via `express@4.21.2`), `shell-quote@1.8.2`, `xlsx@0.18.5` (Prototype Pollution `GHSA-4r6h-8v6p-xvw6` / CVE-2023-30533 & ReDoS `GHSA-5pgg-2g8v-p4x9` / CVE-2024-22363, no npm fix available), `ws@8.18.0`, `multer@2.4.0`, `zod@3.23.8`, `unzipper@0.10.14`, and an undeclared direct import of `axios@1.8.4` in `client/src/pages/track-progress.tsx:16`.
-  - **Fix:** Upgrade `vite` (`>=6.4.6`), `ws` (`>=8.23.0`), `multer` (`>=2.5.0`), `express`/transitive `proxy-addr`, and `zod`; replace `xlsx` with `exceljs` across server parsers and `track-progress.tsx:65`; remove the unused `axios` import in `track-progress.tsx:16`.
-
-- [ ] **Rate-Limit Bypass via Unthrottled `POST /auth/login` & Unconditional `trust proxy = 1`** — `server/routes/auth.ts:18-24`, `server/auth.ts:16-23,116`, `server/index.ts:113` — **OPEN**
-  - **Issue:** Legacy `POST /auth/login` (`server/routes/auth.ts:18-24`) mounts `passport.authenticate("local")` without `authLimiter`. Additionally, `app.set("trust proxy", 1)` (`server/auth.ts:116`) is set unconditionally even when listening directly on `0.0.0.0:3000` (`server/index.ts:113`, `start_server.bat`, `start-network.sh`) without a reverse proxy, allowing `X-Forwarded-For` spoofing to bypass `authLimiter` on `/api/login` and `/api/register`.
-  - **Fix:** Remove `/auth/login` in production or apply `authLimiter`, and enable `trust proxy` only when explicitly configured behind a reverse proxy (e.g., `TRUST_PROXY=1`).
-
-- [ ] **Missing Session Cookie `sameSite`/`secure` Flags & No CSRF Protection** — `server/auth.ts:105-114` — **OPEN**
-  - **Issue:** `sessionSettings.cookie` in `setupAuth()` (`server/auth.ts:105-114`) only sets `maxAge: 15 * 60 * 1000` (`httpOnly: true` comes from `express-session` default), leaving `sameSite` and `secure` unset, and no CSRF token or `Origin`/`Referer` validation exists on state-changing routes.
-  - **Fix:** Explicitly set `httpOnly: true`, `sameSite: "lax"`, and `secure: process.env.COOKIE_SECURE === "true"` (enabled under HTTPS/reverse proxy), and add CSRF token or `Origin`/`Referer` verification on mutating endpoints.
-
-- [ ] **Missing WebSocket `Origin` Check (CSWSH) & `forcePasswordReset`/`isDeleted` Handshake Checks** — `server/websocket.ts:63-108` — **OPEN**
-  - **Issue:** `WebSocketServer({ server, path: "/ws" })` in `setupWebSocket()` (`server/websocket.ts:63-108`) performs no `Origin` check (enabling Cross-Site WebSocket Hijacking since browsers send `connect.sid` on cross-origin handshakes), and `resolveUserIdFromSession()` skips loading the user to check `user.isDeleted` and `user.forcePasswordReset`.
-  - **Fix:** Validate `req.headers.origin` in `verifyClient` against allowed origins/`Host`, and query `storage.getUser(userId)` during handshake to reject `isDeleted` or `forcePasswordReset` users.
-
-- [ ] **Committed Secrets in Tracked `winenv`, Weak `SESSION_SECRET` Validation & Hardcoded Default Admin Password** — `winenv:1-16`, `server/auth.ts:31-43`, `.env.example:33`, `start_server.bat:25-37`, `server/db-storage.ts:52-80,2842,3155`, `server/index.ts:97`, `shared/schema.ts:66` — **OPEN**
-  - **Issue:** `winenv` (`winenv:1-16`) is tracked in Git with a static `SESSION_SECRET` and `DB_PASSWORD=root123`. `getSessionSecret()` (`server/auth.ts:31-43`) accepts placeholder strings copied from `.env.example:33` (`change-me-to-a-secure-random-string`) by `start_server.bat:25-37` and enforces no minimum length. `initializeDefaultUser()` (`server/db-storage.ts:52-80`, also called at `lines 2842, 3155` and `server/index.ts:97`) seeds `admin`/`Admin@123` with `forcePasswordReset` defaulting to `false` (`shared/schema.ts:66`).
-  - **Fix:** Remove `winenv` from Git (`git rm --cached winenv`), add it to `.gitignore`, and rotate secrets; reject known placeholders and require `>= 32` characters in `getSessionSecret()`; source initial admin password from environment/random generation with `forcePasswordReset: true`.
-
-- [ ] **PostgreSQL TLS Verification Disabled (`rejectUnauthorized: false`)** — `server/config/database.js:12`, `server/db.ts:76-90` — **OPEN**
-  - **Issue:** `server/config/database.js:12` disables TLS certificate verification in production (`{ rejectUnauthorized: false }`), exposing remote DB traffic to MitM, and `server/db.ts:76-90` omits SSL configuration when `DB_*` environment variables are used instead of `DATABASE_URL`.
-  - **Fix:** Set `rejectUnauthorized: true` (supporting `DB_SSL_CA` for custom CAs) and unify TLS configuration across `server/db.ts` and `server/config/database.js`.
+- [ ] **Committed Secrets in Tracked `winenv` & Credential Rotation** *(Partial — `getSessionSecret()` and `ADMIN_INITIAL_PASSWORD` hardening landed in v2.4.1)* — `winenv:1-16`, `.env.example:33`, `start_server.bat:25-37`, `shared/schema.ts:66` — **OPEN (PARTIAL)**
+  - **Issue:** `winenv` (`winenv:1-16`) is still tracked in Git with a static `SESSION_SECRET` and `DB_PASSWORD=root123`. *(In v2.4.1, `getSessionSecret()` rejects placeholders and `< 32`-char secrets in production, and `initializeDefaultUser()` reads `ADMIN_INITIAL_PASSWORD` from the environment with a prominent warning if unset.)*
+  - **Fix:** Remove `winenv` from Git (`git rm --cached winenv`), add it to `.gitignore`, rotate exposed credentials, and consider defaulting `forcePasswordReset: true` on newly seeded admin accounts.
 
 ---
 
@@ -274,6 +225,70 @@ This document outlines suggested architectural, security, and maintenance improv
 ---
 
 ## ✅ Resolved Issues & Release Changelog
+
+### v2.4.1 - Security Patch (Completed)
+
+- [x] **Critical #1 — Auth & Public Projection on `GET /api/topics/:id`** — **COMPLETED**
+  - **Affected Files:** `server/routes/topics.ts`, `server/routes/utils.ts`
+  - **Resolution:** Added `isAuthenticatedRequest(req)` guard (`401`), blocked `STUDENT` callers from viewing non-approved topics they did not submit (`403`), and projected `submittedBy` to safe public fields via `sanitizeTopic(topic, { publicSubmittedBy: true })`.
+
+- [x] **Critical #2 — Server-Side Registration Gate & Mass-Assignment Fix** — **COMPLETED**
+  - **Affected Files:** `server/auth.ts`, `client/src/pages/auth-page.tsx`
+  - **Resolution:** Gated `POST /api/register` behind `process.env.ALLOW_SELF_REGISTRATION === "true"` (`403` otherwise), validated request bodies with a strict Zod schema allowlist (`password` min 8 max 128), forced `role: UserRole.STUDENT`, and removed interactive registration form JSX when disabled.
+
+- [x] **High #3 — Strict Scrypt Verification in `comparePasswords()`** — **COMPLETED**
+  - **Affected Files:** `server/auth.ts`
+  - **Resolution:** Matched `SCRYPT_HASH_PATTERN` values run `scrypt` + `timingSafeEqual` and return immediately with zero plaintext fallback. Legacy non-hash comparisons use UTF-8 length check + `timingSafeEqual`.
+
+- [x] **High #4 — Password Hash & Full User Record Stripping** — **COMPLETED**
+  - **Affected Files:** `server/db-storage.ts`, `server/routes/utils.ts`, `server/routes/users.ts`, `server/routes/topics.ts`, `server/routes/projects.ts`, `server/routes/groups.ts`
+  - **Resolution:** Added `stripSensitiveUserFields()` in storage and shared `sanitizeUser`, `sanitizePublicUser`, `sanitizeTopic`, and `sanitizeProject` helpers across profile, topic, project, report, and group routes.
+
+- [x] **High #5 — Supervisor Scope / IDOR Fixes in Project & Report Endpoints** — **COMPLETED**
+  - **Affected Files:** `server/routes/projects.ts`
+  - **Resolution:** Filtered `GET /api/projects` for `SUPERVISOR` callers to supervised students/projects/topics (with accurate pagination totals) and enforced `storage.isSupervisorForProject()` on `GET /api/reports/projects/:id` (with `isAuthenticatedRequest` check).
+
+- [x] **High #6 — Atomic Group Invite Safety** — **COMPLETED**
+  - **Affected Files:** `server/db-storage.ts`
+  - **Resolution:** Wrapped `acceptGroupInvite()` in `db.transaction` verifying pending invite existence, no existing accepted membership, `maxSize`, and course match. Updated `rejectGroupInvite()` to atomically delete only `status = 'pending'` rows without calling `removeStudentFromGroup()` or deleting active projects/assessments/milestones.
+
+- [x] **High #7 — Coordinator Privilege Escalation & Mass Assignment in Admin User Routes** — **COMPLETED**
+  - **Affected Files:** `server/routes/admin.ts`
+  - **Resolution:** Blocked `COORDINATOR` from modifying `COORDINATOR` accounts or assigning `role: UserRole.COORDINATOR` in `PATCH /api/admin/users/:id`, and replaced body spreads on `POST`/`PATCH /api/admin/users` with explicit field allowlists.
+
+- [x] **High #8 — Import Password Confirmation & Pre-`TRUNCATE` Validation** — **COMPLETED**
+  - **Affected Files:** `server/routes/admin.ts`, `server/db-storage.ts`, `client/src/pages/system-management.tsx`
+  - **Resolution:** Required admin password verification via `comparePasswords` on `POST /api/admin/import` with a matching password confirmation input in the Import/Restore dialog. Validated all 9 table arrays, user roles, and GitHub URLs (`normalizeGithubProfile`) before snapshot/`TRUNCATE`.
+
+- [x] **High #9 — Archive / Workbook Decompression & Upload Parser Bounds** — **COMPLETED**
+  - **Affected Files:** `server/routes/admin.ts`, `server/db-storage.ts`, `server/services/onboarding-parser.ts`, `server/services/supervisor-onboarding-parser.ts`, `server/services/topic-onboarding-parser.ts`, `client/src/pages/system-management.tsx`
+  - **Resolution:** Added `multer` extension allowlist (`.zip`, `.json`, `.xlsx`, `.xls`), enforced 50-entry / 50MB uncompressed / entry allowlist / path traversal limits on backup ZIPs (server & client), and capped Excel onboarding workbooks at 10 sheets and 10,000 rows per sheet.
+
+- [x] **High #10 (Partial) — Unused `axios` Import Removal** — **PARTIAL**
+  - **Affected Files:** `client/src/pages/track-progress.tsx`
+  - **Resolution:** Removed unused `import axios, { AxiosResponse } from "axios"`. Dependency upgrades and `xlsx` → `exceljs` replacement remain open above.
+
+- [x] **High #11 — Rate Limiting on `POST /auth/login` & Conditional `trust proxy`** — **COMPLETED**
+  - **Affected Files:** `server/auth.ts`, `server/routes/auth.ts`
+  - **Resolution:** Exported `authLimiter` from `server/auth.ts`, applied it to `POST /auth/login`, and gated `app.set("trust proxy", 1)` on `process.env.TRUST_PROXY === "1"`.
+
+- [x] **High #12 — Explicit Session Cookie Security Flags** — **COMPLETED**
+  - **Affected Files:** `server/auth.ts`
+  - **Resolution:** Explicitly configured `httpOnly: true`, `sameSite: "lax"`, and `secure: process.env.COOKIE_SECURE === "true"` on `sessionSettings.cookie`.
+
+- [x] **High #13 — WebSocket `Origin` (CSWSH) & User-Status Handshake Checks** — **COMPLETED**
+  - **Affected Files:** `server/websocket.ts`
+  - **Resolution:** Added typed `verifyClient` comparing `Origin` host to `Host` (allowing absent `Origin` for non-browser clients) and loaded `storage.getUser(userId)` to reject missing, `isDeleted`, or `forcePasswordReset` users with close code `1008`.
+
+- [x] **High #14 (Partial) — `getSessionSecret()` & `ADMIN_INITIAL_PASSWORD` Hardening** — **PARTIAL**
+  - **Affected Files:** `server/auth.ts`, `server/db-storage.ts`
+  - **Resolution:** Rejected placeholder secrets and `< 32`-char secrets in production `getSessionSecret()`, and added `ADMIN_INITIAL_PASSWORD` env override in `initializeDefaultUser()` with a prominent warning when falling back. Removing tracked `winenv` and rotating credentials remain open above.
+
+- [x] **High #15 — PostgreSQL TLS Verification** — **COMPLETED**
+  - **Affected Files:** `server/config/database.js`, `server/db.ts`
+  - **Resolution:** Changed production SSL in `server/config/database.js` to `rejectUnauthorized: true` with optional `DB_SSL_CA`, and added matching `dbSslConfig` in `server/db.ts` when `process.env.DB_SSL === "true"`.
+
+---
 
 ### v2.4.0 - Completed & Verified
 
