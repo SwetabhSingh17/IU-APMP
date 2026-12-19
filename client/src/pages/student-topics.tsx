@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -173,7 +174,7 @@ function BcaStudentTopics() {
     return (
       <MainLayout>
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-foreground mb-1">Available Topics</h1>
+          <h1 className="text-2xl font-medium tracking-[-0.01em] text-foreground mb-1">Available Topics</h1>
           <p className="text-muted-foreground">Loading topics...</p>
         </div>
         <TopicsSkeleton />
@@ -201,13 +202,13 @@ function BcaStudentTopics() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-foreground tracking-tight">Project Topics</h1>
+          <h1 className="text-3xl font-medium tracking-[-0.01em] text-foreground tracking-tight">Project Topics</h1>
           <p className="text-muted-foreground mt-1">
             Browse available and allocated project topics for your course
           </p>
         </div>
         {!canSelect && isGroupMember && (
-          <div className="bg-yellow-500/10 text-yellow-600 px-4 py-2 rounded-md border border-yellow-500/20 text-sm font-medium flex items-center gap-2">
+          <div className="bg-yellow-500/10 text-yellow-600 px-4 py-2 rounded-2xl border border-yellow-500/20 text-sm font-medium flex items-center gap-2">
             <Lock className="h-4 w-4 shrink-0" />
             <span>{reason}</span>
           </div>
@@ -242,16 +243,14 @@ function BcaStudentTopics() {
       {/* Search and Filter Controls */}
       <div className="space-y-4 mb-6">
         <div className="flex flex-col sm:flex-row items-center gap-4">
-          <div className="relative flex-1 w-full">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              placeholder="Search topics by title, PUGID code (e.g. PUGID26001), technology..."
-              className="pl-10 w-full"
-              aria-label="Search topics"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+          <SearchBar
+            containerClassName="flex-1 w-full"
+            placeholder="Search topics by title, PUGID code (e.g. PUGID26001), technology..."
+            aria-label="Search topics"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery("")}
+          />
         </div>
 
         {/* Tab Filters */}
@@ -429,7 +428,7 @@ function BcaStudentTopics() {
                 <p>
                   This project will be allotted to your <strong className="text-foreground">entire project team</strong>.
                 </p>
-                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+                <div className="p-3 rounded-2xl bg-destructive/10 border border-destructive/20">
                   <p className="text-destructive font-semibold text-sm flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     This action cannot be changed or reversed.
@@ -534,7 +533,7 @@ function McaStudentTopics() {
     return (
       <MainLayout>
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-foreground mb-1">Suggest Topic</h1>
+          <h1 className="text-2xl font-medium tracking-[-0.01em] text-foreground mb-1">Suggest Topic</h1>
           <p className="text-muted-foreground">Loading...</p>
         </div>
         <TopicsSkeleton />
@@ -551,7 +550,7 @@ function McaStudentTopics() {
       <div className="mb-8">
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-foreground mb-1">Suggest Project Topic</h1>
+            <h1 className="text-2xl font-medium tracking-[-0.01em] text-foreground mb-1">Suggest Project Topic</h1>
             <p className="text-muted-foreground">Suggest topics for your supervisor to review.</p>
           </div>
           {canSuggest && (
@@ -669,7 +668,7 @@ function McaStudentTopics() {
                     <FormLabel>Project Type</FormLabel>
                     <FormControl>
                       <select 
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex h-10 w-full rounded-2xl border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                         {...field}
                       >
                         <option value="Minor">Minor Project</option>
@@ -832,7 +831,7 @@ function TopicCard({
       <CardHeader className="pb-3">
         <div className="flex items-center gap-2 flex-wrap mb-1">
           {topic.topicCode && (
-            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-md-primary-container text-md-on-primary-container px-2.5">
               {topic.topicCode}
             </span>
           )}

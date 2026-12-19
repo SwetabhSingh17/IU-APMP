@@ -138,7 +138,7 @@ export function ForcePasswordResetModal() {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 text-xs text-amber-600 dark:text-amber-400 flex items-start space-x-2">
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3 text-xs text-amber-600 dark:text-amber-400 flex items-start space-x-2">
           <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
           <div>
             <span className="font-semibold">Initial Login Credential:</span> Your default current password is your <strong>{idLabel} ({userIdentifier})</strong>.
@@ -146,7 +146,7 @@ export function ForcePasswordResetModal() {
         </div>
 
         {errorMessage && (
-          <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3 text-xs text-destructive flex items-center space-x-2">
+          <div className="bg-destructive/10 border border-destructive/30 rounded-2xl p-3 text-xs text-destructive flex items-center space-x-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{errorMessage}</span>
           </div>

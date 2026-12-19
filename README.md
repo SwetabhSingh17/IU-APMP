@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.4.1-blue.svg" alt="Version 2.4.1" />
+  <img src="https://img.shields.io/badge/version-2.4.2-blue.svg" alt="Version 2.4.2" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/React_18-61DAFB?logo=react&logoColor=black" alt="React" />
   <img src="https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white" alt="Vite" />
@@ -77,7 +77,7 @@
 - **System Management Console Upgrade** — Interactive console with pre-flight file inspection (badges, timestamp, record count previews), live progress bar, stage indicator, event logs, and in-dialog error diagnosis.
 - **Security Hardened (v2.4.1)** — Helmet HTTP headers, rate-limited auth endpoints (incl. `/auth/login`), server-side registration gate (`ALLOW_SELF_REGISTRATION`), strict scrypt verification, password/PII stripping (`sanitizeUser`), IDOR/invite guards, WebSocket Origin & user-status checks, explicit cookie flags (`COOKIE_SECURE`), proxy trust flag (`TRUST_PROXY`), password-confirmed backup imports with ZIP/Excel bounds, and verified PostgreSQL TLS (`DB_SSL`/`DB_SSL_CA`).
 - **Error Resilient** — Global React Error Boundaries with graceful fallback UI and standardized machine-readable API error codes.
-- **Cybertruck Spatial UI** — Glassmorphism, dynamic context pill (iOS-style), holographic data grids, physics-based micro-interactions, and animated cinematic splash screens.
+- **Material You (Material Design 3) UI System (v2.4.2)** — Purple/Violet seed (`#6750A4`) light and derived dark tonal palettes with Roboto typography, atmospheric `blur-3xl` organic background shapes, pill-shaped buttons, tabs, text inputs, dropdown triggers, and dedicated `<SearchBar />` component (`client/src/components/ui/search-bar.tsx`), equal-height aligned card grids on System Management and Settings, show/hide password toggles, progressive elevation transitions, and `prefers-reduced-motion` support.
 - **Dark/Light Theme** — System-aware with manual toggle.
 - **Synchronized Project Topic & Supervisor Reflection** — Ensures topic updates and supervisor reassignments made by Admins and Coordinators reflect synchronously across student dashboards, project views, and supervisor evaluation portals.
 - **Complete Technology Stack Visibility** — Responsive badges and word-wrap chip formatting for project technologies, eliminating single-line ellipsis clipping (`...`) during student topic selection and on project dashboards.

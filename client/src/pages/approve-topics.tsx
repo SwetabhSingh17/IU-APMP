@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -385,7 +386,7 @@ export default function ApproveTopics() {
     <MainLayout>
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground mb-1">Topic Approval</h1>
+          <h1 className="text-2xl font-medium tracking-[-0.01em] text-foreground mb-1">Topic Approval</h1>
           <p className="text-muted-foreground">Review and manage project topics submitted by faculty members</p>
         </div>
         <div className="flex items-center gap-2">
@@ -406,17 +407,15 @@ export default function ApproveTopics() {
         </div>
       </div>
 
-      <div className="mb-6 flex flex-col md:flex-row gap-4">
-        <div className="flex-1 relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-          <Input
-            placeholder="Search topics by title or description..."
-            className="pl-10"
-            aria-label="Search topics"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
+      <div className="mb-6 flex flex-col md:flex-row items-stretch md:items-center gap-4">
+        <SearchBar
+          containerClassName="flex-1"
+          placeholder="Search topics by title or description..."
+          aria-label="Search topics"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onClear={() => setSearchQuery("")}
+        />
         {selectedTopics.size > 0 && (
           <Button
             variant="destructive"
@@ -500,7 +499,7 @@ export default function ApproveTopics() {
                               <div>
                                 <div className="flex items-center gap-2 flex-wrap mb-0.5">
                                   {topic.topicCode && (
-                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-md-primary-container text-md-on-primary-container px-2.5">
                                       {topic.topicCode}
                                     </span>
                                   )}
@@ -602,7 +601,7 @@ export default function ApproveTopics() {
                               <div>
                                 <div className="flex items-center gap-2 flex-wrap mb-0.5">
                                   {topic.topicCode && (
-                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-md-primary-container text-md-on-primary-container px-2.5">
                                       {topic.topicCode}
                                     </span>
                                   )}
@@ -711,7 +710,7 @@ export default function ApproveTopics() {
                               <div>
                                 <div className="flex items-center gap-2 flex-wrap mb-0.5">
                                   {topic.topicCode && (
-                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-md-primary-container text-md-on-primary-container px-2.5">
                                       {topic.topicCode}
                                     </span>
                                   )}

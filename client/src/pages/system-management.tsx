@@ -1,8 +1,8 @@
 import { useAuth } from "@/hooks/use-auth";
 import { useMutation } from "@tanstack/react-query";
-import { Download, Trash2, Database, Upload, FileDown, Archive, ShieldCheck, CheckCircle2, AlertCircle, Loader2, Terminal, AlertTriangle } from "lucide-react";
+import { Download, Trash2, Database, Upload, FileDown, Archive, ShieldCheck, CheckCircle2, Loader2, Terminal, AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
 import MainLayout from "@/components/layout/main-layout";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -427,65 +427,129 @@ export default function SystemManagement() {
 
     return (
         <MainLayout>
-            <div className="mb-6">
-                <h1 className="text-2xl font-bold text-foreground mb-1">System Management</h1>
-                <p className="text-muted-foreground">Manage IU-APMP database backups, institutional exports, and system maintenance.</p>
+            <div className="mb-8 flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-md-primary-container text-md-on-primary-container shadow-sm">
+                    <Database className="h-6 w-6" />
+                </div>
+                <div className="min-w-0">
+                    <h1 className="text-3xl font-medium tracking-[-0.01em] text-md-on-surface">
+                        System Management
+                    </h1>
+                    <p className="mt-1 text-sm md:text-base text-md-on-surface-variant leading-relaxed">
+                        Manage IU-APMP database backups, institutional exports, and system maintenance.
+                    </p>
+                </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
                 {/* A-Z Backup & Export Card */}
-                <Card>
-                    <CardHeader>
-                        <div className="flex items-center gap-2">
-                            <Archive className="h-6 w-6 text-primary" />
-                            <CardTitle>A-Z Backup & Export</CardTitle>
+                <Card className="flex flex-col h-full">
+                    <CardHeader className="pb-4">
+                        <div className="flex items-start gap-4">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-md-primary-container text-md-on-primary-container">
+                                <Archive className="h-6 w-6" />
+                            </div>
+                            <div className="min-w-0 space-y-1.5">
+                                <CardTitle className="text-xl font-medium leading-tight">
+                                    A-Z Backup & Export
+                                </CardTitle>
+                                <CardDescription>
+                                    Export complete portal state (all 8 tables, grades, milestones, logs) into a ZIP archive.
+                                </CardDescription>
+                            </div>
                         </div>
-                        <CardDescription>Export complete portal state (all 8 tables, grades, milestones, logs) into a ZIP archive.</CardDescription>
                     </CardHeader>
-                    <CardContent>
-                        <p className="text-sm text-muted-foreground mb-4">
-                            Generates an all-inclusive backup package (.zip) containing per-table JSONs, full snapshot, manifest, and SQL recovery script. A timestamped copy is auto-retained in <code className="bg-muted px-1 py-0.5 rounded text-xs">database/backups/</code>.
+                    <CardContent className="flex-1 pt-0">
+                        <p className="text-sm text-md-on-surface-variant leading-relaxed">
+                            Generates an all-inclusive backup package (.zip) containing per-table JSONs, full snapshot, manifest, and SQL recovery script. A timestamped copy is auto-retained in{" "}
+                            <code className="rounded-md bg-md-surface-container-low px-1.5 py-0.5 font-mono text-xs text-md-on-surface">
+                                database/backups/
+                            </code>
+                            .
                         </p>
-                        <Button className="w-full gap-2" onClick={() => exportMutation.mutate()} disabled={exportMutation.isPending}>
-                            <Download className="h-4 w-4" />
-                            {exportMutation.isPending ? "Generating Archive..." : "Backup & Export Portal (.zip)"}
-                        </Button>
                     </CardContent>
+                    <CardFooter className="pt-4 mt-auto">
+                        <Button
+                            className="w-full h-11 justify-center gap-2"
+                            onClick={() => exportMutation.mutate()}
+                            disabled={exportMutation.isPending}
+                        >
+                            {exportMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                            ) : (
+                                <Download className="h-4 w-4 shrink-0" />
+                            )}
+                            <span className="truncate">
+                                {exportMutation.isPending ? "Generating Archive..." : "Backup & Export Portal (.zip)"}
+                            </span>
+                        </Button>
+                    </CardFooter>
                 </Card>
 
                 {/* University Excel Report Card */}
-                <Card>
-                    <CardHeader>
-                        <div className="flex items-center gap-2">
-                            <FileDown className="h-6 w-6 text-primary" />
-                            <CardTitle>University Excel Report</CardTitle>
+                <Card className="flex flex-col h-full">
+                    <CardHeader className="pb-4">
+                        <div className="flex items-start gap-4">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-md-tertiary-container text-md-on-tertiary-container">
+                                <FileDown className="h-6 w-6" />
+                            </div>
+                            <div className="min-w-0 space-y-1.5">
+                                <CardTitle className="text-xl font-medium leading-tight">
+                                    University Excel Report
+                                </CardTitle>
+                                <CardDescription>
+                                    Official 8-sheet Excel workbook for university administrative use.
+                                </CardDescription>
+                            </div>
                         </div>
-                        <CardDescription>Official 8-sheet Excel workbook for university administrative use.</CardDescription>
                     </CardHeader>
-                    <CardContent>
-                        <p className="text-sm text-muted-foreground mb-4">
+                    <CardContent className="flex-1 pt-0">
+                        <p className="text-sm text-md-on-surface-variant leading-relaxed">
                             Exports a formatted 8-sheet master workbook (.xlsx) with Overview KPIs, Student Details, Faculty Supervisors, Teams, Topics Catalog, Allocations, Assessments, and Milestones.
                         </p>
-                        <Button className="w-full gap-2" variant="secondary" onClick={() => exportExcelMutation.mutate()} disabled={exportExcelMutation.isPending}>
-                            <FileDown className="h-4 w-4" />
-                            {exportExcelMutation.isPending ? "Generating Report..." : "Export University Excel (.xlsx)"}
-                        </Button>
                     </CardContent>
+                    <CardFooter className="pt-4 mt-auto">
+                        <Button
+                            className="w-full h-11 justify-center gap-2"
+                            variant="secondary"
+                            onClick={() => exportExcelMutation.mutate()}
+                            disabled={exportExcelMutation.isPending}
+                        >
+                            {exportExcelMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                            ) : (
+                                <FileDown className="h-4 w-4 shrink-0" />
+                            )}
+                            <span className="truncate">
+                                {exportExcelMutation.isPending ? "Generating Report..." : "Export University Excel (.xlsx)"}
+                            </span>
+                        </Button>
+                    </CardFooter>
                 </Card>
 
                 {/* Import/Restore Data Card */}
-                <Card>
-                    <CardHeader>
-                        <div className="flex items-center gap-2">
-                            <Upload className="h-6 w-6 text-primary" />
-                            <CardTitle>Portal Import & Restore</CardTitle>
+                <Card className="flex flex-col h-full">
+                    <CardHeader className="pb-4">
+                        <div className="flex items-start gap-4">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-md-secondary-container text-md-on-secondary-container">
+                                <Upload className="h-6 w-6" />
+                            </div>
+                            <div className="min-w-0 space-y-1.5">
+                                <CardTitle className="text-xl font-medium leading-tight">
+                                    Portal Import & Restore
+                                </CardTitle>
+                                <CardDescription>
+                                    Restore system from a ZIP or JSON backup replicating original state exactly.
+                                </CardDescription>
+                            </div>
                         </div>
-                        <CardDescription>Restore system from a ZIP or JSON backup replicating original state exactly.</CardDescription>
                     </CardHeader>
-                    <CardContent>
-                        <p className="text-sm text-muted-foreground mb-4">
+                    <CardContent className="flex-1 pt-0">
+                        <p className="text-sm text-md-on-surface-variant leading-relaxed">
                             Restores database in topological dependency order (resolving foreign keys), re-syncs sequences, and auto-generates a safety snapshot of the live database before applying.
                         </p>
+                    </CardContent>
+                    <CardFooter className="pt-4 mt-auto">
                         <Dialog open={importDialogOpen} onOpenChange={(open) => {
                             if (isImporting) return;
                             setImportDialogOpen(open);
@@ -500,17 +564,17 @@ export default function SystemManagement() {
                             }
                         }}>
                             <DialogTrigger asChild>
-                                <Button className="w-full gap-2" variant="secondary">
-                                    <Upload className="h-4 w-4" />
-                                    Import & Restore Portal
+                                <Button className="w-full h-11 justify-center gap-2" variant="secondary">
+                                    <Upload className="h-4 w-4 shrink-0" />
+                                    <span className="truncate">Import & Restore Portal</span>
                                 </Button>
                             </DialogTrigger>
                             <DialogContent className="max-w-xl">
                                 {isImporting ? (
-                                    <div className="space-y-4 py-2">
+                                    <div className="space-y-5 py-1">
                                         <DialogHeader>
-                                            <DialogTitle className="flex items-center gap-2">
-                                                <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                                            <DialogTitle className="flex items-center gap-2.5">
+                                                <Loader2 className="h-5 w-5 shrink-0 animate-spin text-md-primary" />
                                                 Restoring Portal Database...
                                             </DialogTitle>
                                             <DialogDescription>
@@ -518,41 +582,43 @@ export default function SystemManagement() {
                                             </DialogDescription>
                                         </DialogHeader>
 
-                                        <div className="space-y-3 pt-2">
-                                            <div className="flex items-center justify-between text-sm">
-                                                <span className="font-semibold text-foreground">
+                                        <div className="space-y-3">
+                                            <div className="flex items-center justify-between gap-3 text-sm">
+                                                <span className="font-medium text-md-on-surface truncate">
                                                     {importProgress?.message || "Processing backup payload..."}
                                                 </span>
-                                                <span className="font-mono text-xs font-bold text-primary">
+                                                <span className="font-mono text-xs font-medium text-md-primary tabular-nums shrink-0">
                                                     {importProgress?.percent || 0}%
                                                 </span>
                                             </div>
 
-                                            <Progress value={importProgress?.percent || 5} className="h-2.5 w-full" />
+                                            <Progress value={importProgress?.percent || 5} className="h-2.5 w-full rounded-full" />
 
                                             {importProgress?.detail && (
-                                                <p className="text-xs text-muted-foreground bg-muted/50 rounded p-2 font-mono">
+                                                <p className="text-xs text-md-on-surface-variant bg-md-surface-container-low rounded-xl px-3 py-2 font-mono break-words">
                                                     {importProgress.detail}
                                                 </p>
                                             )}
 
-                                            <div className="rounded-lg border bg-black/90 text-emerald-400 font-mono text-xs overflow-hidden mt-3 shadow-inner">
-                                                <div 
-                                                    className="flex items-center justify-between px-3 py-2 bg-zinc-900 border-b border-zinc-800 cursor-pointer select-none"
+                                            <div className="rounded-2xl bg-zinc-950 text-emerald-400 font-mono text-xs overflow-hidden mt-3 shadow-inner">
+                                                <button
+                                                    type="button"
+                                                    className="w-full flex items-center justify-between px-4 py-2.5 bg-zinc-900 border-b border-zinc-800 cursor-pointer select-none text-zinc-200 hover:bg-zinc-800/80 transition-colors"
                                                     onClick={() => setShowLogs(!showLogs)}
                                                 >
-                                                    <span className="flex items-center gap-2 text-zinc-300">
-                                                        <Terminal className="h-3.5 w-3.5 text-emerald-400" />
+                                                    <span className="flex items-center gap-2">
+                                                        <Terminal className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                                                         Live Restore Stream ({importLogs.length} events)
                                                     </span>
-                                                    <span className="text-zinc-400 text-[10px]">
-                                                        {showLogs ? "Hide Logs ▲" : "Show Logs ▼"}
+                                                    <span className="inline-flex items-center gap-1 text-zinc-400 text-[11px]">
+                                                        {showLogs ? "Hide Logs" : "Show Logs"}
+                                                        {showLogs ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                                                     </span>
-                                                </div>
+                                                </button>
                                                 {showLogs && (
-                                                    <div 
+                                                    <div
                                                         ref={logContainerRef}
-                                                        className="p-3 max-h-48 overflow-y-auto space-y-1 text-[11px] leading-relaxed scrollbar-thin"
+                                                        className="p-3.5 max-h-48 overflow-y-auto space-y-1 text-[11px] leading-relaxed"
                                                     >
                                                         {importLogs.map((log, idx) => (
                                                             <div key={idx} className="flex gap-2">
@@ -567,22 +633,22 @@ export default function SystemManagement() {
                                             </div>
                                         </div>
 
-                                        <DialogFooter className="pt-2">
-                                            <p className="text-xs text-muted-foreground mr-auto flex items-center gap-1.5">
-                                                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                                        <DialogFooter className="pt-2 flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                            <p className="text-xs text-md-on-surface-variant flex items-center gap-2">
+                                                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                                                 Live database protected by pre-restore snapshot
                                             </p>
-                                            <Button disabled variant="outline" size="sm">
-                                                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                                            <Button disabled variant="outline" size="sm" className="gap-2 shrink-0">
+                                                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                                                 Restoring...
                                             </Button>
                                         </DialogFooter>
                                     </div>
                                 ) : importError ? (
-                                    <div className="space-y-4 py-2">
+                                    <div className="space-y-4 py-1">
                                         <DialogHeader>
-                                            <DialogTitle className="flex items-center gap-2 text-destructive">
-                                                <AlertTriangle className="h-5 w-5" />
+                                            <DialogTitle className="flex items-center gap-2.5 text-md-error">
+                                                <AlertTriangle className="h-5 w-5 shrink-0" />
                                                 Portal Restore Failed
                                             </DialogTitle>
                                             <DialogDescription>
@@ -590,36 +656,38 @@ export default function SystemManagement() {
                                             </DialogDescription>
                                         </DialogHeader>
 
-                                        <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3.5 space-y-2 text-sm text-destructive">
-                                            <p className="font-semibold text-xs uppercase tracking-wide">Error Details:</p>
-                                            <p className="font-mono text-xs bg-background/80 p-2.5 rounded border border-destructive/20 text-foreground break-words">
+                                        <div className="rounded-2xl bg-md-error-container/70 p-4 space-y-2 text-sm text-md-on-error-container">
+                                            <p className="font-medium text-xs uppercase tracking-[0.04em]">Error Details</p>
+                                            <p className="font-mono text-xs bg-md-surface/80 p-3 rounded-xl text-md-on-surface break-words">
                                                 {importError}
                                             </p>
                                         </div>
 
-                                        <div className="flex items-start gap-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-700 dark:text-emerald-300">
-                                            <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
+                                        <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-800 dark:text-emerald-200 leading-relaxed">
+                                            <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
                                             <span>
-                                                <strong>Zero-Data-Loss Safety Confirmed:</strong> Your database was not corrupted. All existing tables remain intact, and any safety snapshots created are retained in <code className="bg-emerald-500/20 px-1 py-0.5 rounded">database/backups/</code>.
+                                                <strong>Zero-Data-Loss Safety Confirmed:</strong> Your database was not corrupted. All existing tables remain intact, and any safety snapshots created are retained in <code className="bg-emerald-500/20 px-1.5 py-0.5 rounded font-mono">database/backups/</code>.
                                             </span>
                                         </div>
 
                                         {importLogs.length > 0 && (
-                                            <div className="rounded-lg border bg-black/90 text-xs font-mono overflow-hidden">
-                                                <div 
-                                                    className="flex items-center justify-between px-3 py-2 bg-zinc-900 border-b border-zinc-800 cursor-pointer text-zinc-300"
+                                            <div className="rounded-2xl bg-zinc-950 text-xs font-mono overflow-hidden">
+                                                <button
+                                                    type="button"
+                                                    className="w-full flex items-center justify-between px-4 py-2.5 bg-zinc-900 border-b border-zinc-800 cursor-pointer text-zinc-200 hover:bg-zinc-800/80 transition-colors"
                                                     onClick={() => setShowLogs(!showLogs)}
                                                 >
                                                     <span className="flex items-center gap-2">
-                                                        <Terminal className="h-3.5 w-3.5 text-red-400" />
+                                                        <Terminal className="h-3.5 w-3.5 shrink-0 text-red-400" />
                                                         Diagnostic Log ({importLogs.length} events)
                                                     </span>
-                                                    <span className="text-[10px] text-zinc-400">
-                                                        {showLogs ? "Hide ▲" : "View Trace ▼"}
+                                                    <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                                                        {showLogs ? "Hide" : "View Trace"}
+                                                        {showLogs ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                                                     </span>
-                                                </div>
+                                                </button>
                                                 {showLogs && (
-                                                    <div className="p-3 max-h-40 overflow-y-auto space-y-1 text-[11px] text-zinc-300">
+                                                    <div className="p-3.5 max-h-40 overflow-y-auto space-y-1 text-[11px] text-zinc-300">
                                                         {importLogs.map((log, idx) => (
                                                             <div key={idx} className="flex gap-2">
                                                                 <span className="text-zinc-500 shrink-0">[{log.time}]</span>
@@ -633,9 +701,9 @@ export default function SystemManagement() {
                                             </div>
                                         )}
 
-                                        <DialogFooter className="gap-2 sm:gap-0">
-                                            <Button 
-                                                variant="outline" 
+                                        <DialogFooter className="gap-2 pt-1">
+                                            <Button
+                                                variant="outline"
                                                 onClick={() => {
                                                     setImportError(null);
                                                     setImportDialogOpen(false);
@@ -643,7 +711,7 @@ export default function SystemManagement() {
                                             >
                                                 Close
                                             </Button>
-                                            <Button 
+                                            <Button
                                                 onClick={() => {
                                                     setImportError(null);
                                                     setSelectedFile(null);
@@ -656,10 +724,10 @@ export default function SystemManagement() {
                                         </DialogFooter>
                                     </div>
                                 ) : importSuccess ? (
-                                    <div className="space-y-4 py-2">
+                                    <div className="space-y-4 py-1">
                                         <DialogHeader>
-                                            <DialogTitle className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                                                <CheckCircle2 className="h-5 w-5" />
+                                            <DialogTitle className="flex items-center gap-2.5 text-emerald-600 dark:text-emerald-400">
+                                                <CheckCircle2 className="h-5 w-5 shrink-0" />
                                                 Portal Restored Successfully!
                                             </DialogTitle>
                                             <DialogDescription>
@@ -667,32 +735,34 @@ export default function SystemManagement() {
                                             </DialogDescription>
                                         </DialogHeader>
 
-                                        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2 text-sm text-emerald-800 dark:text-emerald-200">
+                                        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-1.5 text-sm text-emerald-800 dark:text-emerald-200">
                                             <div className="flex items-center gap-2 font-medium">
-                                                <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                                                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                                                 Topological Integrity & Sequences Verified
                                             </div>
-                                            <p className="text-xs text-muted-foreground">
+                                            <p className="text-xs text-md-on-surface-variant leading-relaxed">
                                                 All foreign-key constraints resolved, ID sequence auto-increments updated, and current administrator session maintained.
                                             </p>
                                         </div>
 
                                         {importLogs.length > 0 && (
-                                            <div className="rounded-lg border bg-black/90 text-xs font-mono overflow-hidden">
-                                                <div 
-                                                    className="flex items-center justify-between px-3 py-2 bg-zinc-900 border-b border-zinc-800 cursor-pointer text-zinc-300"
+                                            <div className="rounded-2xl bg-zinc-950 text-xs font-mono overflow-hidden">
+                                                <button
+                                                    type="button"
+                                                    className="w-full flex items-center justify-between px-4 py-2.5 bg-zinc-900 border-b border-zinc-800 cursor-pointer text-zinc-200 hover:bg-zinc-800/80 transition-colors"
                                                     onClick={() => setShowLogs(!showLogs)}
                                                 >
                                                     <span className="flex items-center gap-2">
-                                                        <Terminal className="h-3.5 w-3.5 text-emerald-400" />
+                                                        <Terminal className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                                                         Restore Summary ({importLogs.length} events)
                                                     </span>
-                                                    <span className="text-[10px] text-zinc-400">
-                                                        {showLogs ? "Hide ▲" : "View Logs ▼"}
+                                                    <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                                                        {showLogs ? "Hide" : "View Logs"}
+                                                        {showLogs ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                                                     </span>
-                                                </div>
+                                                </button>
                                                 {showLogs && (
-                                                    <div className="p-3 max-h-40 overflow-y-auto space-y-1 text-[11px] text-emerald-300">
+                                                    <div className="p-3.5 max-h-40 overflow-y-auto space-y-1 text-[11px] text-emerald-300">
                                                         {importLogs.map((log, idx) => (
                                                             <div key={idx} className="flex gap-2">
                                                                 <span className="text-zinc-500 shrink-0">[{log.time}]</span>
@@ -704,9 +774,9 @@ export default function SystemManagement() {
                                             </div>
                                         )}
 
-                                        <DialogFooter>
-                                            <Button 
-                                                className="w-full"
+                                        <DialogFooter className="pt-1">
+                                            <Button
+                                                className="w-full h-11 justify-center"
                                                 onClick={() => {
                                                     setImportDialogOpen(false);
                                                     setImportSuccess(false);
@@ -727,54 +797,55 @@ export default function SystemManagement() {
                                                 Select an official IU-APMP backup file (.zip or .json) to restore.
                                             </DialogDescription>
                                         </DialogHeader>
-                                        <div className="space-y-4 py-3">
+                                        <div className="space-y-4 py-2">
                                             <div className="space-y-2">
-                                                <label className="text-sm font-medium">Backup File (.zip or .json)</label>
+                                                <label className="block text-sm font-medium text-md-on-surface">Backup File (.zip or .json)</label>
                                                 <Input
                                                     ref={fileInputRef}
                                                     type="file"
                                                     aria-label="Backup file"
                                                     accept=".zip,.json"
                                                     onChange={handleFileChange}
+                                                    className="h-auto py-3 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-md-secondary-container file:px-4 file:py-1.5 file:text-xs file:font-medium file:text-md-on-secondary-container file:cursor-pointer hover:file:bg-md-secondary-container/80 cursor-pointer"
                                                 />
                                                 {isInspecting && (
-                                                    <p className="text-xs text-muted-foreground animate-pulse">
+                                                    <p className="text-xs text-md-on-surface-variant animate-pulse">
                                                         Inspecting backup manifest and structure...
                                                     </p>
                                                 )}
                                             </div>
 
                                             {preview && (
-                                                <div className="rounded-lg border bg-muted/40 p-3 space-y-2 text-sm">
-                                                    <div className="flex items-center justify-between font-medium">
-                                                        <span className="flex items-center gap-1.5 text-primary">
-                                                            <CheckCircle2 className="h-4 w-4" />
-                                                            {preview.portalName || "IU-APMP Backup"}
+                                                <div className="rounded-2xl bg-md-surface-container-low p-4 space-y-2.5 text-sm">
+                                                    <div className="flex items-center justify-between gap-3 font-medium">
+                                                        <span className="flex items-center gap-2 text-md-primary min-w-0 truncate">
+                                                            <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                                            <span className="truncate">{preview.portalName || "IU-APMP Backup"}</span>
                                                         </span>
-                                                        <span className="text-xs text-muted-foreground">{preview.fileSizeKB}</span>
+                                                        <span className="text-xs text-md-on-surface-variant tabular-nums shrink-0">{preview.fileSizeKB}</span>
                                                     </div>
                                                     {preview.timestamp && (
-                                                        <p className="text-xs text-muted-foreground">
+                                                        <p className="text-xs text-md-on-surface-variant">
                                                             Created: {preview.timestamp} {preview.version && `(v${preview.version})`}
                                                         </p>
                                                     )}
                                                     {preview.recordCounts && (
-                                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-xs">
-                                                            <div className="rounded bg-background p-1.5 border text-center">
-                                                                <div className="font-semibold text-foreground">{preview.recordCounts.users ?? "—"}</div>
-                                                                <div className="text-muted-foreground">Users</div>
+                                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs">
+                                                            <div className="rounded-xl bg-md-surface-container p-2.5 shadow-sm text-center">
+                                                                <div className="font-medium text-md-on-surface tabular-nums">{preview.recordCounts.users ?? "—"}</div>
+                                                                <div className="text-md-on-surface-variant">Users</div>
                                                             </div>
-                                                            <div className="rounded bg-background p-1.5 border text-center">
-                                                                <div className="font-semibold text-foreground">{preview.recordCounts.studentGroups ?? "—"}</div>
-                                                                <div className="text-muted-foreground">Teams</div>
+                                                            <div className="rounded-xl bg-md-surface-container p-2.5 shadow-sm text-center">
+                                                                <div className="font-medium text-md-on-surface tabular-nums">{preview.recordCounts.studentGroups ?? "—"}</div>
+                                                                <div className="text-md-on-surface-variant">Teams</div>
                                                             </div>
-                                                            <div className="rounded bg-background p-1.5 border text-center">
-                                                                <div className="font-semibold text-foreground">{preview.recordCounts.projectTopics ?? "—"}</div>
-                                                                <div className="text-muted-foreground">Topics</div>
+                                                            <div className="rounded-xl bg-md-surface-container p-2.5 shadow-sm text-center">
+                                                                <div className="font-medium text-md-on-surface tabular-nums">{preview.recordCounts.projectTopics ?? "—"}</div>
+                                                                <div className="text-md-on-surface-variant">Topics</div>
                                                             </div>
-                                                            <div className="rounded bg-background p-1.5 border text-center">
-                                                                <div className="font-semibold text-foreground">{preview.recordCounts.studentProjects ?? "—"}</div>
-                                                                <div className="text-muted-foreground">Projects</div>
+                                                            <div className="rounded-xl bg-md-surface-container p-2.5 shadow-sm text-center">
+                                                                <div className="font-medium text-md-on-surface tabular-nums">{preview.recordCounts.studentProjects ?? "—"}</div>
+                                                                <div className="text-md-on-surface-variant">Projects</div>
                                                             </div>
                                                         </div>
                                                     )}
@@ -782,7 +853,7 @@ export default function SystemManagement() {
                                             )}
 
                                             <div className="space-y-2">
-                                                <label className="text-sm font-medium">Admin Password</label>
+                                                <label className="block text-sm font-medium text-md-on-surface">Admin Password</label>
                                                 <Input
                                                     type="password"
                                                     placeholder="Enter admin password to confirm restore"
@@ -792,22 +863,26 @@ export default function SystemManagement() {
                                                 />
                                             </div>
 
-                                            <div className="flex items-start gap-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-700 dark:text-emerald-300">
-                                                <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
+                                            <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-800 dark:text-emerald-200 leading-relaxed">
+                                                <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
                                                 <span>
-                                                    <strong>Zero-Data-Loss Safety:</strong> An automatic pre-restore safety snapshot of the live database will be created in <code className="bg-emerald-500/20 px-1 py-0.5 rounded">database/backups/</code> before restoring, ensuring immediate recovery if needed.
+                                                    <strong>Zero-Data-Loss Safety:</strong> An automatic pre-restore safety snapshot of the live database will be created in <code className="bg-emerald-500/20 px-1.5 py-0.5 rounded font-mono">database/backups/</code> before restoring, ensuring immediate recovery if needed.
                                                 </span>
                                             </div>
                                         </div>
-                                        <DialogFooter>
+                                        <DialogFooter className="gap-2 pt-2">
                                             <Button variant="outline" onClick={() => {
                                                 setImportPassword("");
                                                 setImportDialogOpen(false);
-                                            }}>Cancel</Button>
+                                            }}>
+                                                Cancel
+                                            </Button>
                                             <Button
                                                 onClick={handleRestore}
                                                 disabled={!selectedFile || !importPassword || isInspecting}
+                                                className="gap-2"
                                             >
+                                                <Upload className="h-4 w-4 shrink-0" />
                                                 Confirm & Restore
                                             </Button>
                                         </DialogFooter>
@@ -815,73 +890,93 @@ export default function SystemManagement() {
                                 )}
                             </DialogContent>
                         </Dialog>
-                    </CardContent>
+                    </CardFooter>
                 </Card>
 
                 {/* Reset Database Card */}
-                <Card className="border-destructive/50">
-                    <CardHeader>
-                        <div className="flex items-center gap-2 text-destructive">
-                            <Trash2 className="h-6 w-6" />
-                            <CardTitle>System Reset</CardTitle>
+                <Card className="flex flex-col h-full ring-1 ring-md-error/30">
+                    <CardHeader className="pb-4">
+                        <div className="flex items-start gap-4">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-md-error-container text-md-on-error-container">
+                                <Trash2 className="h-6 w-6" />
+                            </div>
+                            <div className="min-w-0 space-y-1.5">
+                                <CardTitle className="text-xl font-medium leading-tight text-md-error">
+                                    System Reset
+                                </CardTitle>
+                                <CardDescription>
+                                    Reset the entire system to its initial state.
+                                </CardDescription>
+                            </div>
                         </div>
-                        <CardDescription>Reset the entire system to its initial state.</CardDescription>
                     </CardHeader>
-                    <CardContent>
-                        <p className="text-sm text-muted-foreground mb-4">
+                    <CardContent className="flex-1 pt-0">
+                        <p className="text-sm text-md-on-surface-variant leading-relaxed">
                             Warning: This action is irreversible. All data (students, projects, history) will be wiped. Only the admin account will remain.
                         </p>
+                    </CardContent>
+                    <CardFooter className="pt-4 mt-auto">
                         <Dialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
                             <DialogTrigger asChild>
                                 <Button
                                     variant="destructive"
-                                    className="w-full gap-2"
+                                    className="w-full h-11 justify-center gap-2"
                                     onClick={() => toast({
                                         title: "Export your data first",
                                         description: "Reset is instant and irreversible. Click 'Backup & Export' before proceeding if you want an archive of current records.",
                                         variant: "destructive",
                                     })}
                                 >
-                                    <Trash2 className="h-4 w-4" />
-                                    Reset Database
+                                    <Trash2 className="h-4 w-4 shrink-0" />
+                                    <span className="truncate">Reset Database</span>
                                 </Button>
                             </DialogTrigger>
                             <DialogContent>
                                 <DialogHeader>
-                                    <DialogTitle>Confirm System Reset</DialogTitle>
+                                    <DialogTitle className="flex items-center gap-2.5 text-md-error">
+                                        <AlertTriangle className="h-5 w-5 shrink-0" />
+                                        Confirm System Reset
+                                    </DialogTitle>
                                     <DialogDescription>
                                         This action cannot be undone. Please enter your admin password to confirm.
                                     </DialogDescription>
                                 </DialogHeader>
-                                <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                                    Tip: If you haven't already, cancel and run <span className="font-semibold">Backup & Export Portal</span> first —
-                                    the reset wipes everything instantly and gives you no way back.
+                                <div className="flex items-start gap-3 rounded-2xl bg-md-error-container/70 p-3.5 text-sm text-md-on-error-container leading-relaxed">
+                                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                                    <span>
+                                        Tip: If you haven&apos;t already, cancel and run <span className="font-medium">Backup & Export Portal</span> first —
+                                        the reset wipes everything instantly and gives you no way back.
+                                    </span>
                                 </div>
-                                <div className="space-y-4 py-4">
-                                    <div className="space-y-2">
-                                        <label className="text-sm font-medium">Admin Password</label>
-                                        <Input
-                                            type="password"
-                                            placeholder="Enter password"
-                                            aria-label="Admin Password"
-                                            value={adminPassword}
-                                            onChange={(e) => setAdminPassword(e.target.value)}
-                                        />
-                                    </div>
+                                <div className="space-y-2 py-2">
+                                    <label className="block text-sm font-medium text-md-on-surface">Admin Password</label>
+                                    <Input
+                                        type="password"
+                                        placeholder="Enter password"
+                                        aria-label="Admin Password"
+                                        value={adminPassword}
+                                        onChange={(e) => setAdminPassword(e.target.value)}
+                                    />
                                 </div>
-                                <DialogFooter>
+                                <DialogFooter className="gap-2 pt-2">
                                     <Button variant="outline" onClick={() => setResetDialogOpen(false)}>Cancel</Button>
                                     <Button
                                         variant="destructive"
+                                        className="gap-2"
                                         onClick={() => resetMutation.mutate()}
                                         disabled={!adminPassword || resetMutation.isPending}
                                     >
+                                        {resetMutation.isPending ? (
+                                            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                                        ) : (
+                                            <Trash2 className="h-4 w-4 shrink-0" />
+                                        )}
                                         {resetMutation.isPending ? "Resetting..." : "Confirm Reset"}
                                     </Button>
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
-                    </CardContent>
+                    </CardFooter>
                 </Card>
             </div>
         </MainLayout>

@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import { Badge } from "@/components/ui/badge";
 import { UserX } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -67,14 +68,16 @@ export function StudentSelect({ selectedEnrollments, onChange, courseFilter, max
   return (
     <div className="space-y-4">
       <div className="relative">
-        <Input
+        <SearchBar
           placeholder="Search student by name or enrollment number..."
+          aria-label="Search student"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          onClear={() => setSearch("")}
         />
         
         {search.trim() && (
-          <div className="absolute z-10 w-full mt-1 bg-popover text-popover-foreground border rounded-md shadow-md">
+          <div className="absolute z-10 w-full mt-1 bg-popover text-popover-foreground border rounded-2xl shadow-md">
             {isLoading ? (
               <div className="p-2 text-sm text-center text-muted-foreground">Loading...</div>
             ) : filteredStudents.length > 0 ? (

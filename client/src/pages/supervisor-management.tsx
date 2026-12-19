@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -662,7 +663,7 @@ export default function SupervisorManagement() {
         {/* Header Section */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-foreground flex items-center gap-2">
+            <h1 className="text-3xl font-medium tracking-[-0.01em] text-foreground flex items-center gap-2">
               <GraduationCap className="h-8 w-8 text-primary" />
               Supervisor Management
             </h1>
@@ -679,9 +680,9 @@ export default function SupervisorManagement() {
 
         {/* Supervisor Conflicts Alert Banner */}
         {supervisorConflicts.length > 0 && (
-          <div className="p-4 rounded-xl border-2 border-amber-500/40 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
+          <div className="p-4 rounded-3xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
             <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5">
+              <div className="p-2 rounded-2xl bg-amber-500/20 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
@@ -711,7 +712,7 @@ export default function SupervisorManagement() {
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
+              <div className="p-2.5 rounded-2xl bg-primary/10 text-primary">
                 <GraduationCap className="h-5 w-5" />
               </div>
               <div>
@@ -723,7 +724,7 @@ export default function SupervisorManagement() {
 
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-green-500/10 text-green-600 dark:text-green-400">
+              <div className="p-2.5 rounded-2xl bg-green-500/10 text-green-600 dark:text-green-400">
                 <UserCheck className="h-5 w-5" />
               </div>
               <div>
@@ -735,7 +736,7 @@ export default function SupervisorManagement() {
 
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
                 <Clock className="h-5 w-5" />
               </div>
               <div>
@@ -747,7 +748,7 @@ export default function SupervisorManagement() {
 
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+              <div className="p-2.5 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
                 <BookOpen className="h-5 w-5" />
               </div>
               <div>
@@ -759,7 +760,7 @@ export default function SupervisorManagement() {
 
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
+              <div className="p-2.5 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
                 <CheckCircle2 className="h-5 w-5" />
               </div>
               <div>
@@ -771,7 +772,7 @@ export default function SupervisorManagement() {
 
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+              <div className="p-2.5 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
                 <Users className="h-5 w-5" />
               </div>
               <div>
@@ -784,15 +785,14 @@ export default function SupervisorManagement() {
 
         {/* Search and Tabs Row */}
         <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              placeholder="Search faculty name, emp ID, department, topic, team name, team ID..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+          <SearchBar
+            containerClassName="flex-1 max-w-md"
+            placeholder="Search faculty name, emp ID, department, topic, team name, team ID..."
+            aria-label="Search faculty"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery("")}
+          />
 
           <div className="overflow-x-auto max-w-full pb-1 lg:pb-0">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-auto">
@@ -820,7 +820,7 @@ export default function SupervisorManagement() {
               </p>
             </div>
 
-            <div className="flex items-center gap-1 self-start sm:self-center bg-muted/60 p-1 rounded-lg border">
+            <div className="flex items-center gap-1 self-start sm:self-center bg-muted/60 p-1 rounded-2xl border">
               <Button
                 variant={viewMode === "cards" ? "default" : "ghost"}
                 size="sm"
@@ -920,7 +920,7 @@ export default function SupervisorManagement() {
                       {/* Right: Mentorship Capacity + Primary Actions (Manage, Edit, View) */}
                       <div className="flex items-center gap-2.5 flex-wrap justify-between lg:justify-end shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-border/50">
                         {/* Workload Status Widget */}
-                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-background text-xs">
+                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl border bg-background text-xs">
                           <div className="space-y-0.5">
                             <div className="flex items-center gap-1.5">
                               <span className="font-semibold text-foreground">
@@ -1030,7 +1030,7 @@ export default function SupervisorManagement() {
                           {sup.submittedTopics.map((topic) => (
                             <div
                               key={topic.id}
-                              className="p-3 rounded-lg border bg-card hover:border-primary/30 transition-all shadow-sm space-y-2.5 flex flex-col justify-between"
+                              className="p-3 rounded-2xl border bg-card hover:border-primary/30 transition-all shadow-sm space-y-2.5 flex flex-col justify-between"
                             >
                               <div className="space-y-1.5">
                                 {/* Top Row: Topic Code, Title, Course, Status */}
@@ -1071,7 +1071,7 @@ export default function SupervisorManagement() {
                                 {/* Bottom Row: Assigned Group Box */}
                                 <div className="pt-2 border-t border-border/60">
                                   {topic.assignedTeam ? (
-                                    <div className="p-2 rounded-md bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+                                    <div className="p-2 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
                                       <div className="min-w-0 flex items-center gap-2 flex-1">
                                         <div className="p-1 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 shrink-0">
                                           <Users className="h-3.5 w-3.5" />
@@ -1129,7 +1129,7 @@ export default function SupervisorManagement() {
                                       </div>
                                     </div>
                                   ) : (
-                                    <div className="p-2 rounded-md border border-dashed bg-muted/20 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+                                    <div className="p-2 rounded-2xl border border-dashed bg-muted/20 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
                                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0 flex-1">
                                         <span className="italic shrink-0">No team assigned</span>
                                         {topic.status !== "approved" && (
@@ -1310,7 +1310,7 @@ export default function SupervisorManagement() {
                                   {sup.submittedTopics.map((topic) => (
                                     <div
                                       key={topic.id}
-                                      className="p-2.5 rounded-lg border bg-card hover:border-primary/30 transition-all shadow-sm space-y-2"
+                                      className="p-2.5 rounded-2xl border bg-card hover:border-primary/30 transition-all shadow-sm space-y-2"
                                     >
                                       {/* Top Row: Topic Code, Title, Course, Status */}
                                       <div className="flex items-start justify-between gap-2">
@@ -1350,7 +1350,7 @@ export default function SupervisorManagement() {
                                       {/* Bottom Row: Assigned Group Box */}
                                       <div className="pt-1.5 border-t border-border/60">
                                         {topic.assignedTeam ? (
-                                          <div className="p-2 rounded-md bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+                                          <div className="p-2 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
                                             <div className="min-w-0 flex items-center gap-2 flex-1">
                                               <div className="p-1 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 shrink-0">
                                                 <Users className="h-3.5 w-3.5" />
@@ -1408,7 +1408,7 @@ export default function SupervisorManagement() {
                                             </div>
                                           </div>
                                         ) : (
-                                          <div className="p-1.5 rounded-md border border-dashed bg-muted/20 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+                                          <div className="p-1.5 rounded-2xl border border-dashed bg-muted/20 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
                                             <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0 flex-1">
                                               <span className="italic shrink-0">No team assigned</span>
                                               {topic.status !== "approved" && (
@@ -1569,7 +1569,7 @@ export default function SupervisorManagement() {
                 </DialogHeader>
 
                 {/* Target Topic Brief */}
-                <div className="p-3 rounded-lg border bg-muted/40 space-y-1">
+                <div className="p-3 rounded-2xl border bg-muted/40 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     {assignTopicModal.topic.topicCode && (
                       <Badge variant="outline" className="font-mono text-xs text-primary border-primary/30">
@@ -1591,15 +1591,15 @@ export default function SupervisorManagement() {
                 {/* Search & Tabs */}
                 <div className="space-y-3">
                   <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center justify-between">
-                    <div className="relative flex-1">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                      <Input
-                        placeholder={`Search ${assignTopicModal.topic.course} teams, project ID, student name...`}
-                        value={groupSearchQuery}
-                        onChange={(e) => setGroupSearchQuery(e.target.value)}
-                        className="pl-9"
-                      />
-                    </div>
+                    <SearchBar
+                      size="sm"
+                      containerClassName="flex-1"
+                      placeholder={`Search ${assignTopicModal.topic.course} teams, project ID, student name...`}
+                      aria-label="Search teams"
+                      value={groupSearchQuery}
+                      onChange={(e) => setGroupSearchQuery(e.target.value)}
+                      onClear={() => setGroupSearchQuery("")}
+                    />
 
                     <Tabs
                       value={groupTabFilter}
@@ -1637,7 +1637,7 @@ export default function SupervisorManagement() {
                         return (
                           <div
                             key={g.id}
-                            className={`p-3 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                            className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                               isThisTopic
                                 ? "bg-primary/5 border-primary/40"
                                 : "bg-card hover:bg-muted/30"
@@ -1730,7 +1730,7 @@ export default function SupervisorManagement() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-xs text-destructive space-y-1">
+            <div className="p-3 rounded-2xl bg-destructive/10 border border-destructive/20 text-xs text-destructive space-y-1">
               <p className="font-semibold">Notice:</p>
               <p>
                 The topic will become available for assignment to other teams. The students will be notified that their team topic has been unassigned and is ready for a new selection.
@@ -1797,25 +1797,25 @@ export default function SupervisorManagement() {
                   {/* Overview Tab */}
                   <TabsContent value="overview" className="space-y-4 pt-3">
                     <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div className="p-3 rounded-lg border bg-muted/30 space-y-1">
+                      <div className="p-3.5 rounded-2xl bg-md-surface-container-low border-0 space-y-1">
                         <span className="text-xs text-muted-foreground font-medium">Employee ID</span>
                         <p className="font-semibold font-mono">{viewSupervisor.empId || "N/A"}</p>
                       </div>
-                      <div className="p-3 rounded-lg border bg-muted/30 space-y-1">
+                      <div className="p-3.5 rounded-2xl bg-md-surface-container-low border-0 space-y-1">
                         <span className="text-xs text-muted-foreground font-medium">Department</span>
                         <p className="font-semibold">{viewSupervisor.department || "N/A"}</p>
                       </div>
-                      <div className="p-3 rounded-lg border bg-muted/30 space-y-1">
+                      <div className="p-3.5 rounded-2xl bg-md-surface-container-low border-0 space-y-1">
                         <span className="text-xs text-muted-foreground font-medium">Email</span>
                         <p className="font-semibold">{viewSupervisor.email}</p>
                       </div>
-                      <div className="p-3 rounded-lg border bg-muted/30 space-y-1">
+                      <div className="p-3.5 rounded-2xl bg-md-surface-container-low border-0 space-y-1">
                         <span className="text-xs text-muted-foreground font-medium">Mobile Contact</span>
                         <p className="font-semibold font-mono">{viewSupervisor.mobile || "N/A"}</p>
                       </div>
                     </div>
 
-                    <div className="p-4 rounded-lg border bg-muted/20 space-y-3">
+                    <div className="p-4 rounded-2xl bg-md-surface-container-low border-0 space-y-3">
                       <div className="flex items-center justify-between">
                         <h4 className="font-semibold text-sm">Supervision & Topic Metrics</h4>
                         <Badge
@@ -1834,21 +1834,21 @@ export default function SupervisorManagement() {
                         </Badge>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                        <div className="p-2 bg-background rounded-md border">
+                        <div className="p-2 bg-background rounded-2xl border">
                           <p className="text-lg font-bold text-primary">{viewSupervisor.metrics.totalTopics}</p>
                           <p className="text-[11px] text-muted-foreground">Topics Proposed</p>
                         </div>
-                        <div className="p-2 bg-background rounded-md border">
+                        <div className="p-2 bg-background rounded-2xl border">
                           <p className="text-lg font-bold text-green-600">{viewSupervisor.metrics.approvedTopics}</p>
                           <p className="text-[11px] text-muted-foreground">Approved</p>
                         </div>
-                        <div className="p-2 bg-background rounded-md border">
+                        <div className="p-2 bg-background rounded-2xl border">
                           <p className="text-lg font-bold text-blue-600">
                             {viewSupervisor.metrics.assignedTeams} / {viewSupervisor.metrics.totalTopics}
                           </p>
                           <p className="text-[11px] text-muted-foreground">Teams Allotted</p>
                         </div>
-                        <div className="p-2 bg-background rounded-md border">
+                        <div className="p-2 bg-background rounded-2xl border">
                           <p className="text-lg font-bold text-purple-600">{viewSupervisor.metrics.totalStudentsSupervised}</p>
                           <p className="text-[11px] text-muted-foreground">Total Students</p>
                         </div>
@@ -1864,7 +1864,7 @@ export default function SupervisorManagement() {
                       </p>
                     ) : (
                       viewSupervisor.submittedTopics.map((topic) => (
-                        <div key={topic.id} className="p-3.5 rounded-lg border bg-card space-y-2.5">
+                        <div key={topic.id} className="p-3.5 rounded-2xl border bg-card space-y-2.5">
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <div className="flex items-center gap-2">
@@ -1907,7 +1907,7 @@ export default function SupervisorManagement() {
 
                           {/* Assigned Team Card alongside topic */}
                           {topic.assignedTeam ? (
-                            <div className="p-2.5 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 text-xs text-blue-700 dark:text-blue-300 flex items-center justify-between">
+                            <div className="p-2.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 text-xs text-blue-700 dark:text-blue-300 flex items-center justify-between">
                               <div className="min-w-0">
                                 <p className="font-bold text-foreground">
                                   Selected by Team: {topic.assignedTeam.name} ({topic.assignedTeam.projectTeamId})
@@ -1953,7 +1953,7 @@ export default function SupervisorManagement() {
                       </p>
                     ) : (
                       viewSupervisor.assignedTeams.map((team) => (
-                        <div key={team.id} className="p-3 rounded-lg border bg-card space-y-3">
+                        <div key={team.id} className="p-3 rounded-2xl border bg-card space-y-3">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <span className="font-semibold text-foreground text-sm">{team.name}</span>
@@ -2189,7 +2189,7 @@ export default function SupervisorManagement() {
                     </div>
                   ) : (
                     manageTopicsSupervisor.submittedTopics.map((topic) => (
-                      <div key={topic.id} className="p-3.5 rounded-lg border bg-card space-y-2.5">
+                      <div key={topic.id} className="p-3.5 rounded-2xl border bg-card space-y-2.5">
                         <div className="flex items-start justify-between gap-2">
                           <div className="space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
@@ -2230,7 +2230,7 @@ export default function SupervisorManagement() {
                         {/* Assigned Team Card right next to topic details */}
                         <div className="pt-2 border-t border-border">
                           {topic.assignedTeam ? (
-                            <div className="p-2.5 rounded-md bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex items-center justify-between gap-2">
+                            <div className="p-2.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex items-center justify-between gap-2">
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
                                   <Users className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
@@ -2579,15 +2579,14 @@ export default function SupervisorManagement() {
                 </DialogHeader>
 
                 <div className="space-y-3 mt-3">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                    <Input
-                      placeholder="Search team name, project team ID, or current mentor..."
-                      value={allotTeamSearch}
-                      onChange={(e) => setAllotTeamSearch(e.target.value)}
-                      className="pl-9"
-                    />
-                  </div>
+                  <SearchBar
+                    size="sm"
+                    placeholder="Search team name, project team ID, or current mentor..."
+                    aria-label="Search teams to allot"
+                    value={allotTeamSearch}
+                    onChange={(e) => setAllotTeamSearch(e.target.value)}
+                    onClear={() => setAllotTeamSearch("")}
+                  />
 
                   <div className="space-y-2 max-h-[350px] overflow-y-auto pr-1">
                     {filteredAllotmentGroups.length === 0 ? (
@@ -2601,7 +2600,7 @@ export default function SupervisorManagement() {
                         return (
                           <div
                             key={g.id}
-                            className={`p-3 rounded-lg border flex items-center justify-between gap-3 ${
+                            className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
                               isCurrentSupervisor
                                 ? "bg-primary/5 border-primary/30"
                                 : "bg-card hover:bg-muted/40"

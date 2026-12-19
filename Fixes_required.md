@@ -25,6 +25,7 @@ This document outlines suggested architectural, security, and maintenance improv
   - [8. Extended Administrative Capabilities](#8-extended-administrative-capabilities)
   - [9. Frontend Polish](#9-frontend-polish)
 - [✅ Resolved Issues & Release Changelog](#resolved-issues--release-changelog)
+  - [v2.4.2 - Material You UI Overhaul (Completed)](#v242---material-you-ui-overhaul-completed)
   - [v2.4.1 - Security Patch (Completed)](#v241---security-patch-completed)
   - [v2.4.0 - Completed & Verified](#v240---completed--verified)
   - [v2.3.3 - Completed](#v233---completed)
@@ -225,6 +226,14 @@ This document outlines suggested architectural, security, and maintenance improv
 ---
 
 ## ✅ Resolved Issues & Release Changelog
+
+### v2.4.2 - Material You UI Overhaul (Completed)
+
+- [x] **Material You (MD3) Design System, Pill Controls, `<SearchBar />`, System Management, Settings & App-Wide UI Alignment** — **COMPLETED**
+  - **Affected Files:** `client/index.html`, `tailwind.config.ts`, `client/src/index.css`, `client/src/components/ui/search-bar.tsx`, `client/src/components/ui/*`, `client/src/components/layout/*`, `client/src/components/dashboard/*`, `client/src/components/projects/*`, `client/src/components/admin/*`, `client/src/components/auth/*`, `client/src/pages/*` (excluding `creator-info.tsx`), `server/routes/admin.ts` (formatting only)
+  - **Resolution:** Migrated the entire frontend to Material You (MD3) with `#6750A4` light and derived dark tonal palettes, Roboto font, organic `blur-3xl` background shapes, pill-shaped buttons/tabs/inputs/dropdowns/search bars (`SearchBar` across all 19 search inputs), redesigned equal-height System Management 2×2 grid, redesigned Settings tabs with password toggles and tonal notification rows, fixed `DialogFooter` `sm:gap-0` spacing bugs, and normalized card headers, icons, and tonal badges app-wide.
+
+---
 
 ### v2.4.1 - Security Patch (Completed)
 

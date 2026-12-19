@@ -118,7 +118,7 @@ function App() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider defaultTheme="system" storageKey="integral-ui-theme">
+        <ThemeProvider defaultTheme="light" storageKey="integral-ui-theme">
           <AuthProvider>
             <CourseFilterProvider>
               <Router />

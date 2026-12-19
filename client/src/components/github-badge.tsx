@@ -38,18 +38,20 @@ export function GitHubBadge({
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-muted/70 text-muted-foreground border border-border/60",
+          "inline-flex items-center gap-1.5 rounded-full border border-md-outline/40 font-medium",
+          "bg-md-surface-container-low text-md-on-surface-variant",
+          compact ? "px-2.5 py-0.5 text-[10px]" : "px-3 py-1 text-xs",
           className
         )}
       >
-        <Github className="w-3 h-3 opacity-60 shrink-0" />
+        <Github className={cn("opacity-70 shrink-0", compact ? "w-2.5 h-2.5" : "w-3.5 h-3.5")} />
         <span>Not linked</span>
       </span>
     );
   }
 
   return (
-    <span className={cn("inline-flex items-center gap-1.5 flex-wrap", className)}>
+    <span className={cn("inline-flex items-center gap-2 flex-wrap", className)}>
       <a
         href={profileHref}
         target="_blank"
@@ -57,16 +59,16 @@ export function GitHubBadge({
         onClick={(e) => e.stopPropagation()}
         title={`Open GitHub profile: ${profileHref}`}
         className={cn(
-          "inline-flex items-center gap-1 rounded-full font-medium transition-all duration-150",
-          "bg-zinc-900 text-zinc-50 hover:bg-zinc-800 border border-zinc-700/70 shadow-2xs",
-          "dark:bg-zinc-800/95 dark:text-zinc-100 dark:hover:bg-zinc-700 dark:border-zinc-600/70",
-          "hover:border-primary/60 hover:ring-1 hover:ring-primary/30",
-          compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-[11px]"
+          "inline-flex items-center gap-1.5 rounded-full border-0 font-medium transition-all duration-300 ease-md",
+          "bg-md-secondary-container text-md-on-secondary-container shadow-sm",
+          "hover:bg-md-secondary-container/85 hover:shadow-md active:scale-95",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:ring-offset-md-surface",
+          compact ? "px-2.5 py-0.5 text-[10px]" : "px-3.5 py-1.5 text-xs"
         )}
       >
-        <Github className={cn("shrink-0", compact ? "w-2.5 h-2.5" : "w-3 h-3")} />
-        <span className="font-mono truncate max-w-[140px]">@{cleanUsername}</span>
-        <ExternalLink className={cn("opacity-70 shrink-0", compact ? "w-2 h-2" : "w-2.5 h-2.5")} />
+        <Github className={cn("shrink-0", compact ? "w-2.5 h-2.5" : "w-3.5 h-3.5")} />
+        <span className="truncate max-w-[140px]">@{cleanUsername}</span>
+        <ExternalLink className={cn("opacity-70 shrink-0", compact ? "w-2 h-2" : "w-3 h-3")} />
       </a>
 
       {repoHref && (
@@ -77,14 +79,16 @@ export function GitHubBadge({
           onClick={(e) => e.stopPropagation()}
           title={`Open project repository: ${repoHref}`}
           className={cn(
-            "inline-flex items-center gap-1 rounded-full font-medium transition-all duration-150",
-            "bg-primary/10 text-primary hover:bg-primary/20 border border-primary/25",
-            compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-[11px]"
+            "inline-flex items-center gap-1.5 rounded-full border-0 font-medium transition-all duration-300 ease-md",
+            "bg-md-tertiary-container text-md-on-tertiary-container shadow-sm",
+            "hover:bg-md-tertiary-container/85 hover:shadow-md active:scale-95",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:ring-offset-md-surface",
+            compact ? "px-2.5 py-0.5 text-[10px]" : "px-3.5 py-1.5 text-xs"
           )}
         >
-          <GitBranch className={cn("shrink-0", compact ? "w-2.5 h-2.5" : "w-3 h-3")} />
+          <GitBranch className={cn("shrink-0", compact ? "w-2.5 h-2.5" : "w-3.5 h-3.5")} />
           <span>Repo</span>
-          <ExternalLink className={cn("opacity-70 shrink-0", compact ? "w-2 h-2" : "w-2.5 h-2.5")} />
+          <ExternalLink className={cn("opacity-70 shrink-0", compact ? "w-2 h-2" : "w-3 h-3")} />
         </a>
       )}
     </span>

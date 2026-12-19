@@ -231,7 +231,7 @@ export default function StudentGroups() {
               <CardDescription>{userGroup.description}</CardDescription>
             </CardHeader>
             <CardContent className="pt-6 space-y-6">
-              <div className="flex items-center gap-4 p-4 border rounded-lg">
+              <div className="flex items-center gap-4 p-4 border rounded-2xl">
                 {userGroup.supervisor ? (
                   <>
                     <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -262,7 +262,7 @@ export default function StudentGroups() {
                 </h3>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {userGroup.members?.map((member: User) => (
-                    <div key={member.id} className="flex items-center gap-3 p-3 bg-muted/50 rounded-md">
+                    <div key={member.id} className="flex items-center gap-3 p-3 bg-muted/50 rounded-2xl">
                       <div className="w-8 h-8 rounded-full bg-background border flex items-center justify-center text-xs font-semibold">
                         {member.firstName[0]}{member.lastName[0]}
                       </div>
@@ -304,7 +304,7 @@ export default function StudentGroups() {
     <MainLayout>
       <div className="container mx-auto py-6">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold">Project Teams</h1>
+          <h1 className="text-3xl font-medium tracking-[-0.01em]">Project Teams</h1>
 
           {/* Info Dialog for Available Project Teams (Admin/Coordinator only) */}
           {isCoordinatorOrAdmin && (
@@ -348,7 +348,7 @@ export default function StudentGroups() {
                             <h3 className="font-semibold mb-4">Team Members</h3>
                             <div className="grid gap-4">
                               {group.members?.map((member: User) => (
-                                <div key={member.id} className="flex items-center justify-between p-4 border rounded-lg">
+                                <div key={member.id} className="flex items-center justify-between p-4 border rounded-2xl">
                                   <div className="flex items-center gap-4">
                                     <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
                                       <span className="font-semibold">
@@ -373,7 +373,7 @@ export default function StudentGroups() {
 
                           <div>
                             <h3 className="font-semibold mb-4">Supervisor</h3>
-                            <div className="flex items-center gap-4 p-4 border rounded-lg">
+                            <div className="flex items-center gap-4 p-4 border rounded-2xl">
                               {group.supervisor ? (
                                 <>
                                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
@@ -437,7 +437,7 @@ export default function StudentGroups() {
                     </h3>
                     <div className="grid md:grid-cols-2 gap-4">
                       {userGroup.members?.map((member: User) => (
-                        <div key={member.id} className="border rounded-lg p-4 bg-card/50">
+                        <div key={member.id} className="border rounded-2xl p-4 bg-card/50">
                           <div className="flex items-start gap-4">
                             <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                               <span className="font-semibold text-lg">
@@ -488,10 +488,10 @@ export default function StudentGroups() {
                       )}
                     </div>
                     {currentProject?.topic ? (
-                      <div className="border rounded-lg p-5 bg-card/60 border-primary/20 space-y-3">
+                      <div className="border rounded-2xl p-5 bg-card/60 border-primary/20 space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
                           {currentProject.topic.topicCode && (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-mono font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-md-primary-container text-md-on-primary-container px-3">
                               {currentProject.topic.topicCode}
                             </span>
                           )}
@@ -523,7 +523,7 @@ export default function StudentGroups() {
                         )}
                       </div>
                     ) : (
-                      <div className="border border-dashed rounded-lg p-5 bg-muted/30">
+                      <div className="border border-dashed rounded-2xl p-5 bg-muted/30">
                         <div className="flex items-start gap-3">
                           <Info className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
                           <div className="space-y-1">
@@ -556,7 +556,7 @@ export default function StudentGroups() {
                       Supervisor
                     </h3>
                     {userGroup.supervisor ? (
-                      <div className="border rounded-lg p-4 bg-primary/5 border-primary/20">
+                      <div className="border rounded-2xl p-4 bg-primary/5 border-primary/20">
                         <div className="flex items-center gap-4">
                           <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
                             <span className="font-semibold text-primary">
@@ -582,7 +582,7 @@ export default function StudentGroups() {
                         </div>
                       </div>
                     ) : (
-                      <div className="border border-dashed rounded-lg p-5 bg-muted/30">
+                      <div className="border border-dashed rounded-2xl p-5 bg-muted/30">
                         <div className="flex items-start gap-3">
                           <Info className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
                           <div className="space-y-1">
@@ -614,7 +614,7 @@ export default function StudentGroups() {
           </div>
         ) : (
           <div className="space-y-6">
-            <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 text-center">
+            <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-2xl p-4 text-center">
               <p className="text-yellow-600 font-medium flex items-center justify-center gap-2">
                 <Info className="h-5 w-5" />
                 Create a Project Team to View group Info

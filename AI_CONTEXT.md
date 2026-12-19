@@ -154,6 +154,11 @@ APMS is a comprehensive web-based project management system for educational inst
     - **Sanitization & Auth Guards**: Added `stripSensitiveUserFields()` (`server/db-storage.ts`) and shared `sanitizeUser`, `sanitizePublicUser`, `sanitizeTopic`, and `sanitizeProject` helpers (`server/routes/utils.ts`) stripping `password` and internal fields across topic, project, report, profile, and group endpoints. Applied `authLimiter` to `/auth/login`, strict `scrypt` check (no plaintext fallback) in `comparePasswords()`, `Origin` + user-status handshake checks (`1008`) in `server/websocket.ts`, auth/student-draft checks on `GET /api/topics/:id`, supervisor IDOR scoping on `GET /api/projects` and `GET /api/reports/projects/:id`, and Coordinator escalation + field-allowlist guards on `server/routes/admin.ts`.
     - **Import, Upload & Invite Guards**: Required admin password confirmation on `POST /api/admin/import` (and matching UI input in `system-management.tsx`), added pre-`TRUNCATE` validation for all 9 tables, enforced ZIP bounds (50 entries, 50MB uncompressed, allowlist, traversal checks) and Excel parser limits (10 sheets, 10,000 rows/sheet), made `acceptGroupInvite()` transactional with pending/membership/capacity/course checks, and restricted `rejectGroupInvite()` to delete only `status = 'pending'` rows without removing active memberships or assessments.
 
+32. **Material You (Material Design 3) UI Overhaul (v2.4.2)**:
+    - Migrated typography to **Roboto** (`400`/`500`/`700`) and replaced legacy `neu`/glass tokens with Material You seed `#6750A4` light and derived dark tonal palettes (`md-*` RGB CSS variables + shadcn HSL mappings) in `client/src/index.css` and `tailwind.config.ts`.
+    - Added reusable pill-shaped `client/src/components/ui/search-bar.tsx` across all 19 search inputs (plus `command.tsx`). Standardized `input.tsx` (`rounded-full h-12`), `textarea.tsx` (`rounded-3xl`), `button.tsx` (pill variants + `fab`), `select.tsx`, `tabs.tsx`, `card.tsx`, `table.tsx`, dialogs, sheets, toasts, and form controls.
+    - Overhauled `main-layout.tsx`, `header.tsx`, `sidebar.tsx`, `dashboard.tsx`, `stats-card.tsx`, `system-management.tsx` (balanced 2×2 equal-height grid), `settings.tsx` (icon tabs, grouped read-only fields, password visibility toggles, tonal notification rows), `auth-page.tsx`, and `not-found.tsx`, and normalized cards, spacing, icons, `DialogFooter` gaps, and tonal pills across 20 pages and shared modals.
+
 ---
 
 ## 2. Technology Stack
@@ -178,7 +183,7 @@ APMS/
 ├── client/                     # Frontend React application
 │   └── src/
 │       ├── pages/              # Route-level components (team-management.tsx, manage-project.tsx, etc.)
-│       ├── components/ui/      # Shadcn UI primitives & reusable badges (github-badge.tsx)
+│       ├── components/ui/      # Shadcn UI primitives, pill SearchBar (search-bar.tsx) & reusable badges
 │       ├── components/admin/   # Admin modals (bulk-onboarding-modal.tsx, etc.)
 │       ├── components/auth/    # Authentication & onboarding modals (force-password-reset-modal.tsx, github-profile-modal.tsx)
 │       ├── components/layout/  # Application shell (sidebar, header)
@@ -255,11 +260,10 @@ APMS includes a robust real-time notification system powered by WebSockets with 
 4. **Styling**: Tailwind CSS is used extensively alongside Radix UI primitives encapsulated in `shadcn/ui` components.
 5. **Form Handling & Validation**: `react-hook-form` is used in combination with `@hookform/resolvers/zod`. Zod schemas defined in `shared/schema.ts` act as the single source of truth for both frontend form validation and backend request validation.
 6. **Database Queries**: All database interactions go through Drizzle ORM. Raw SQL is discouraged. Data access logic is encapsulated in `server/db-storage.ts`. Soft deletes are implemented via the `is_deleted` column across major tables, so queries must filter `eq(table.isDeleted, false)`.
-7. **UI Design System (Spatial OS)**: The application features a highly premium, Cybertruck/Spatial OS-inspired aesthetic utilizing intense glassmorphism, dynamic backdrop filters, and fluid micro-animations. Key elements include:
-   - *Animated Auth Splash Screens* (e.g., "WELCOME_ [USERNAME]") intercepting login/logout events.
-   - *Dynamic Context Pill*: Floating, iOS Dynamic Island-inspired context pill replacing traditional bottom toasts.
-   - *Holographic Data Grids*: Tables featuring perspective tilting via Framer Motion 3D transforms.
-   - *Physics-Based Micro-Interactions*: Spring animations for button presses, hover states, and modals.
+7. **UI Design System (Material You / Material Design 3)**: The application uses a Material You tonal design system derived from seed `#6750A4` with matching light and dark palettes, Roboto typography (`400`/`500`/`700`), `cubic-bezier(0.2, 0, 0, 1)` (`ease-md`) transitions, organic `blur-3xl` background shapes, `shadow-sm` → `shadow-md` progressive elevation, and `prefers-reduced-motion` support. Key elements include:
+   - *Pill Controls*: Buttons, tabs, badges, dropdown triggers, text inputs (`input.tsx`), and the reusable `<SearchBar />` (`client/src/components/ui/search-bar.tsx`) all use `rounded-full` tonal surfaces with opacity state layers and `active:scale-95` feedback.
+   - *Dynamic Context Pill*: Floating pill displaying live sync/notification status (`context-pill.tsx`).
+   - *Aligned Page Grids*: Equal-height card grids with `48×48` tonal icon containers on Dashboard, System Management, and Settings.
 8. **Performance & Caching**: Cache headers are implemented for read-heavy API endpoints to reduce database queries.
 9. **Database Configuration & Bootstrap**: `DATABASE_URL` is the single source of truth — parsed by the runtime (`server/db.ts`), `drizzle.config.ts`, and `scripts/ensure_db.ts`. The `DB_*` variables act as a fallback style. `ensure_db.ts` injects the runtime-resolved URL into drizzle-kit child processes, so schema operations can never target a different database than the running server. `npm run db:ensure` is safe to run on every start (creates missing tables + default admin, syncs schema changes, never wipes).
 10. **Destructive Operations**: The hard reset (`POST /api/admin/reset`) requires the admin's password (verified via scrypt) and performs a transactional `TRUNCATE ... RESTART IDENTITY CASCADE` — sequences restart at 1 and the default admin is recreated, yielding exact `npm run db:setup` parity. Backup import re-syncs table sequences past imported `MAX(id)` values to prevent PK collisions.

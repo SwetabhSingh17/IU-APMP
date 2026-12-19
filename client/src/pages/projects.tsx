@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import TopicCard from "@/components/projects/topic-card";
 import ProjectTable from "@/components/projects/project-table";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -343,7 +344,7 @@ export default function Projects() {
       <>
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">My Topics & Teams</h1>
+            <h1 className="text-3xl font-medium tracking-[-0.01em] text-foreground">My Topics & Teams</h1>
             <p className="text-muted-foreground mt-1">Track your submitted topics and see which teams have picked them</p>
           </div>
           <Button onClick={() => setIsSubmitModalOpen(true)}>Submit New Topic</Button>
@@ -351,21 +352,21 @@ export default function Projects() {
 
         {/* Summary Stats */}
         <div className="grid grid-cols-3 gap-4 mb-6">
-          <div className="p-4 rounded-lg bg-background border shadow-xs">
+          <div className="p-4 rounded-2xl bg-background border shadow-xs">
             <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5 text-primary" />
               Total Topics
             </p>
             <p className="text-2xl font-bold text-foreground">{supervisorTopicsWithTeams.length}</p>
           </div>
-          <div className="p-4 rounded-lg bg-background border shadow-xs">
+          <div className="p-4 rounded-2xl bg-background border shadow-xs">
             <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
               Picked by Teams
             </p>
             <p className="text-2xl font-bold text-green-600">{pickedCount}</p>
           </div>
-          <div className="p-4 rounded-lg bg-background border shadow-xs">
+          <div className="p-4 rounded-2xl bg-background border shadow-xs">
             <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-amber-600" />
               Still Available
@@ -376,16 +377,13 @@ export default function Projects() {
 
         {/* Search Bar */}
         <div className="mb-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              placeholder="Search by topic title, team name, student name, enrollment..."
-              className="pl-10"
-              aria-label="Search topics"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+          <SearchBar
+            placeholder="Search by topic title, team name, student name, enrollment..."
+            aria-label="Search topics"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery("")}
+          />
         </div>
 
         {isLoadingSupervisorTopics ? (
@@ -418,7 +416,7 @@ export default function Projects() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 flex-wrap">
                       {item.topic.topicCode && (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded text-xs font-mono font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-md-primary-container text-md-on-primary-container px-3">
                           {item.topic.topicCode}
                         </span>
                       )}
@@ -483,7 +481,7 @@ export default function Projects() {
 
                   {/* Team details — only shown for picked topics */}
                   {item.isPicked && item.team && (
-                    <div className="p-4 rounded-lg bg-muted/30 border border-border/50 space-y-3">
+                    <div className="p-4 rounded-2xl bg-muted/30 border border-border/50 space-y-3">
                       <div className="flex items-center justify-between">
                         <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                           <Users className="w-4 h-4 text-primary" />
@@ -503,7 +501,7 @@ export default function Projects() {
 
                       {/* Conflict Notification for Supervisor */}
                       {item.team.isSupervisorConflict && (
-                        <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs flex items-start gap-2.5 text-amber-900 dark:text-amber-300">
+                        <div className="p-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-xs flex items-start gap-2.5 text-amber-900 dark:text-amber-300">
                           <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                           <div>
                             <p className="font-semibold leading-tight">Reassignment Pending Coordinator Action</p>
@@ -532,7 +530,7 @@ export default function Projects() {
                           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Team Members</p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {item.team.members.map(member => (
-                              <div key={member.id} className="flex items-center gap-3 p-2.5 rounded-lg bg-background border border-border/50">
+                              <div key={member.id} className="flex items-center gap-3 p-2.5 rounded-2xl bg-background border border-border/50">
                                 <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
                                   {member.firstName[0]}{member.lastName[0]}
                                 </div>
@@ -589,10 +587,10 @@ export default function Projects() {
           </div>
           <Skeleton className="h-64 rounded-xl" />
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <Skeleton className="h-24 rounded-lg" />
-            <Skeleton className="h-24 rounded-lg" />
-            <Skeleton className="h-24 rounded-lg" />
-            <Skeleton className="h-24 rounded-lg" />
+            <Skeleton className="h-24 rounded-2xl" />
+            <Skeleton className="h-24 rounded-2xl" />
+            <Skeleton className="h-24 rounded-2xl" />
+            <Skeleton className="h-24 rounded-2xl" />
           </div>
           <div className="grid md:grid-cols-2 gap-6">
             <Skeleton className="h-48 rounded-xl" />
@@ -606,7 +604,7 @@ export default function Projects() {
       return (
         <div className="space-y-6">
           <div className="border-b pb-4">
-            <h1 className="text-3xl font-bold text-foreground tracking-tight">My Project</h1>
+            <h1 className="text-3xl font-medium tracking-[-0.01em] text-foreground tracking-tight">My Project</h1>
             <p className="text-muted-foreground mt-1">Track your project milestone progress, deliverables, and supervisor details</p>
           </div>
 
@@ -638,7 +636,7 @@ export default function Projects() {
       return (
         <div className="space-y-6">
           <div className="border-b pb-4">
-            <h1 className="text-3xl font-bold text-foreground">My Project</h1>
+            <h1 className="text-3xl font-medium tracking-[-0.01em] text-foreground">My Project</h1>
           </div>
           <Card className="border-amber-500/30 bg-amber-500/5 text-center py-12">
             <CardContent className="space-y-3">
@@ -673,7 +671,7 @@ export default function Projects() {
         {/* Page Heading */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4">
           <div>
-            <h1 className="text-3xl font-bold text-foreground tracking-tight">My Project</h1>
+            <h1 className="text-3xl font-medium tracking-[-0.01em] text-foreground tracking-tight">My Project</h1>
             <p className="text-muted-foreground mt-1">Track your project milestone progress, deliverables, and supervisor details</p>
           </div>
           <div className="flex items-center gap-2">
@@ -692,7 +690,7 @@ export default function Projects() {
           <CardHeader className="space-y-3 pb-4">
             <div className="flex flex-wrap items-center gap-2">
               {project.topic.topicCode && (
-                <span className="inline-flex items-center px-2.5 py-1 rounded text-xs font-mono font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-md-primary-container text-md-on-primary-container px-3">
                   {project.topic.topicCode}
                 </span>
               )}
@@ -719,14 +717,14 @@ export default function Projects() {
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
                 Project Overview & Scope
               </h3>
-              <p className="text-sm md:text-base text-foreground/90 leading-relaxed whitespace-pre-line bg-muted/30 p-4 rounded-lg border border-border/50">
+              <p className="text-sm md:text-base text-foreground/90 leading-relaxed whitespace-pre-line bg-muted/30 p-4 rounded-2xl border border-border/50">
                 {project.topic.description}
               </p>
             </div>
 
             {/* Key Metrics Grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2">
-              <div className="p-3.5 rounded-lg bg-background border shadow-xs">
+              <div className="p-3.5 rounded-2xl bg-background border shadow-xs">
                 <p className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1">
                   <Sparkles className="w-3.5 h-3.5 text-primary" />
                   Technology Stack
@@ -755,7 +753,7 @@ export default function Projects() {
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-background border shadow-xs">
+              <div className="p-3.5 rounded-2xl bg-background border shadow-xs">
                 <p className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1">
                   <Calendar className="w-3.5 h-3.5 text-primary" />
                   Selected Date
@@ -763,7 +761,7 @@ export default function Projects() {
                 <p className="font-semibold text-sm">{new Date(project.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</p>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-background border shadow-xs">
+              <div className="p-3.5 rounded-2xl bg-background border shadow-xs">
                 <p className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1">
                   <Award className="w-3.5 h-3.5 text-primary" />
                   Complexity
@@ -771,7 +769,7 @@ export default function Projects() {
                 <p className="font-semibold text-sm">{project.topic.estimatedComplexity || "Standard"}</p>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-background border shadow-xs">
+              <div className="p-3.5 rounded-2xl bg-background border shadow-xs">
                 <p className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1">
                   <Clock className="w-3.5 h-3.5 text-primary" />
                   Overall Progress
@@ -810,7 +808,7 @@ export default function Projects() {
               {milestones.map((m) => (
                 <div
                   key={m.id}
-                  className={`p-3 rounded-lg border text-left transition-all ${m.completed
+                  className={`p-3 rounded-2xl border text-left transition-all ${m.completed
                       ? "bg-primary/5 border-primary/30 shadow-2xs"
                       : "bg-muted/20 border-border opacity-75"
                     }`}
@@ -844,7 +842,7 @@ export default function Projects() {
             </CardHeader>
             <CardContent>
               {supervisor ? (
-                <div className="flex items-start gap-4 p-4 rounded-lg bg-primary/5 border border-primary/15">
+                <div className="flex items-start gap-4 p-4 rounded-2xl bg-primary/5 border border-primary/15">
                   <div className="w-12 h-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
                     <span className="text-primary font-bold text-base">
                       {supervisor.firstName?.[0] || ""}{supervisor.lastName?.[0] || ""}
@@ -870,7 +868,7 @@ export default function Projects() {
                   </div>
                 </div>
               ) : (
-                <div className="p-4 rounded-lg border border-dashed text-center space-y-2 bg-muted/20">
+                <div className="p-4 rounded-2xl border border-dashed text-center space-y-2 bg-muted/20">
                   <Badge variant="outline" className="border-amber-500/30 text-amber-600 bg-amber-500/10">
                     Not Assigned
                   </Badge>
@@ -897,7 +895,7 @@ export default function Projects() {
               {userGroup && userGroup.members && userGroup.members.length > 0 ? (
                 <div className="space-y-2.5">
                   {userGroup.members.map((member: User) => (
-                    <div key={member.id} className="flex items-center justify-between p-2.5 rounded-lg bg-muted/40 border border-border/50">
+                    <div key={member.id} className="flex items-center justify-between p-2.5 rounded-2xl bg-muted/40 border border-border/50">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">
                           {member.firstName?.[0]}{member.lastName?.[0]}
@@ -933,7 +931,7 @@ export default function Projects() {
                   </div>
                 </div>
               ) : (
-                <div className="p-4 rounded-lg border border-dashed text-center space-y-2 bg-muted/20">
+                <div className="p-4 rounded-2xl border border-dashed text-center space-y-2 bg-muted/20">
                   <p className="text-xs text-muted-foreground">
                     You are registered as an individual student. To collaborate with peers, form or join a team in Project Teams.
                   </p>
@@ -958,22 +956,19 @@ export default function Projects() {
       <>
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-foreground mb-1">All Projects</h1>
+            <h1 className="text-2xl font-medium tracking-[-0.01em] text-foreground mb-1">All Projects</h1>
             <p className="text-muted-foreground">Overview of all student projects</p>
           </div>
         </div>
 
         <div className="mb-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              placeholder="Search projects by title, student, supervisor, technology..."
-              className="pl-10"
-              aria-label="Search projects"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+          <SearchBar
+            placeholder="Search projects by title, student, supervisor, technology..."
+            aria-label="Search projects"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery("")}
+          />
         </div>
 
         {isLoadingAllProjects ? (
@@ -1017,7 +1012,7 @@ export default function Projects() {
       title="Submit New Project Topic"
       description="Propose a new topic for students to work on"
     >
-      <div className="bg-background/95 backdrop-blur-sm rounded-lg">
+      <div className="bg-background/95 backdrop-blur-sm rounded-2xl">
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit((values) => submitTopicMutation.mutate(values))}
@@ -1177,7 +1172,7 @@ export default function Projects() {
     <MainLayout>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Project Hub</h1>
+          <h1 className="text-3xl font-medium tracking-[-0.01em] text-foreground">Project Hub</h1>
           <p className="text-muted-foreground mt-1">Explore approved project topics and monitor student project teams</p>
         </div>
       </div>
@@ -1200,16 +1195,14 @@ export default function Projects() {
 
         <TabsContent value="topics" className="space-y-6">
           <div className="flex flex-col sm:flex-row items-center gap-4">
-            <div className="relative flex-1 w-full">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input
-                placeholder="Search topics by title, PUGID code, technology, supervisor..."
-                className="pl-10 w-full"
-                aria-label="Search topics"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
+            <SearchBar
+              containerClassName="flex-1 w-full"
+              placeholder="Search topics by title, PUGID code, technology, supervisor..."
+              aria-label="Search topics"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onClear={() => setSearchQuery("")}
+            />
           </div>
 
           {isLoadingTopics ? (
@@ -1259,7 +1252,7 @@ export default function Projects() {
         }}
         title="Confirm Topic Selection"
       >
-        <div className="bg-background/95 backdrop-blur-sm rounded-lg">
+        <div className="bg-background/95 backdrop-blur-sm rounded-2xl">
           {selectedTopic && (
             <>
               <div className="mb-4">
@@ -1306,15 +1299,15 @@ export default function Projects() {
           title="Project Details"
           description="Detailed information about the selected project"
         >
-          <div className="bg-background/95 backdrop-blur-sm rounded-lg">
+          <div className="bg-background/95 backdrop-blur-sm rounded-2xl">
             <div className="space-y-6">
-              <div className="space-y-2 bg-card/50 p-4 rounded-lg backdrop-blur-sm">
+              <div className="space-y-2 bg-card/50 p-4 rounded-2xl backdrop-blur-sm">
                 <h3 className="text-lg font-semibold">{selectedProject.topic?.title || 'Unknown Topic'}</h3>
                 <p className="text-sm text-muted-foreground">{selectedProject.topic?.description || 'No description available'}</p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div className="bg-card/50 p-3 rounded-lg backdrop-blur-sm">
+                <div className="bg-card/50 p-3 rounded-2xl backdrop-blur-sm">
                   <p className="text-sm font-medium">Student</p>
                   <p className="text-sm text-foreground font-semibold">
                     {selectedProject.student ? `${selectedProject.student.firstName} ${selectedProject.student.lastName}` : 'Unknown Student'}
@@ -1326,19 +1319,19 @@ export default function Projects() {
                     </p>
                   )}
                 </div>
-                <div className="bg-card/50 p-3 rounded-lg backdrop-blur-sm">
+                <div className="bg-card/50 p-3 rounded-2xl backdrop-blur-sm">
                   <p className="text-sm font-medium">Start Date</p>
                   <p className="text-sm text-muted-foreground">
                     {new Date(selectedProject.createdAt).toLocaleDateString()}
                   </p>
                 </div>
-                <div className="bg-card/50 p-3 rounded-lg backdrop-blur-sm">
+                <div className="bg-card/50 p-3 rounded-2xl backdrop-blur-sm">
                   <p className="text-sm font-medium">Technology</p>
                   <p className="text-sm text-muted-foreground">{selectedProject.topic?.technology || 'Unknown'}</p>
                 </div>
               </div>
 
-              <div className="bg-card/50 p-4 rounded-lg backdrop-blur-sm">
+              <div className="bg-card/50 p-4 rounded-2xl backdrop-blur-sm">
                 <p className="text-sm font-medium mb-2">Overall Progress</p>
                 <div className="flex items-center gap-4">
                   <div className="flex-1">

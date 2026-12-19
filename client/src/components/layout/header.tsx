@@ -3,6 +3,7 @@ import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import { useIsFetching, useIsMutating } from "@tanstack/react-query";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationDropdown } from "@/components/notifications/notification-dropdown";
 import { useCourseFilter } from "@/hooks/course-filter-context";
@@ -19,9 +20,11 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
   const [location] = useLocation();
   const [title, setTitle] = useState("Dashboard");
   const { courseFilter, setCourseFilter } = useCourseFilter();
+  const isFetching = useIsFetching();
+  const isMutating = useIsMutating();
+  const isIdle = isFetching === 0 && isMutating === 0;
 
   useEffect(() => {
-    // Set title based on current path
     switch (location) {
       case "/":
         setTitle("Dashboard");
@@ -55,58 +58,69 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
     }
   }, [location]);
 
-  const userInitials = user ? 
-    `${user.firstName.charAt(0)}${user.lastName.charAt(0)}` : 
-    "NA";
+  const userInitials = user
+    ? `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`
+    : "NA";
 
   return (
-    <header className="bg-card border-b border-border">
-      <div className="flex items-center justify-between px-4 py-3">
-        <div className="flex items-center space-x-4">
-          <Button 
-            variant="ghost" 
-            size="sm" 
+    <header className="sticky top-0 z-20 shrink-0 border-b border-md-outline-variant/50 bg-md-surface/80 backdrop-blur-md transition-colors duration-300 ease-md">
+      <div className="flex items-center justify-between gap-3 px-4 md:px-6 lg:px-8 py-3 min-w-0 relative">
+        <div className="flex items-center space-x-3 md:space-x-4 min-w-0">
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={onToggleSidebar}
-            className="md:hidden"
+            aria-label="Toggle navigation menu"
+            className="md:hidden shrink-0 h-11 w-11 rounded-full text-md-on-surface hover:bg-md-primary/10 hover:text-md-primary"
           >
-            <Menu className="w-6 h-6" />
+            <Menu className="w-5 h-5" />
           </Button>
-          <div className="md:hidden flex items-center space-x-2">
-            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-              <span className="text-primary-foreground font-bold text-sm">IU</span>
+          <div className="md:hidden flex items-center space-x-2.5 min-w-0">
+            <div className="w-10 h-10 shrink-0 rounded-2xl bg-md-primary text-md-on-primary font-medium flex items-center justify-center shadow-sm">
+              <span className="font-bold text-sm tracking-tight">IU</span>
             </div>
-            <span className="font-semibold text-primary">Project Portal</span>
+            <span className="font-medium tracking-tight text-md-on-surface truncate">IU-APMP</span>
           </div>
-          <div className="hidden md:block">
-            <h2 className="text-xl font-semibold text-foreground">{title}</h2>
+          <div className="hidden md:block min-w-0">
+            <h2 className="text-xl md:text-2xl font-medium tracking-[-0.01em] text-md-on-surface truncate">
+              {title}
+            </h2>
           </div>
         </div>
-        <div className="flex-1 flex justify-center pointer-events-none absolute left-0 right-0 top-3">
+
+        <div className="flex-1 flex justify-center pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 px-2">
           <ContextPill />
         </div>
-        
-        <div className="flex items-center space-x-2 relative z-10">
+
+        <div className="flex items-center space-x-2.5 relative z-10 shrink-0">
+          {isIdle && (
+            <div className="hidden xl:inline-flex items-center gap-2 px-3.5 h-9 rounded-full bg-md-surface-container-low text-md-on-surface-variant">
+              <span className="inline-block w-2 h-2 rounded-full bg-md-tertiary shrink-0" aria-hidden="true" />
+              <span className="text-xs font-medium tracking-[0.01em]">Idle</span>
+            </div>
+          )}
+
           {user && [UserRole.ADMIN, UserRole.COORDINATOR, UserRole.SUPERVISOR].includes(user.role as UserRole) && (
-            <div className="mr-2">
+            <div className="mr-0.5 sm:mr-1">
               <Select value={courseFilter} onValueChange={(v: any) => setCourseFilter(v)}>
-                <SelectTrigger className="w-[120px] h-8 text-xs">
+                <SelectTrigger className="rounded-full border border-md-outline/50 bg-md-surface-container-low w-[120px] sm:w-[136px] h-10 px-4 text-xs font-medium text-md-on-surface transition-all duration-300 ease-md hover:bg-md-primary/10 hover:border-md-primary focus:ring-2 focus:ring-md-primary focus:ring-offset-2 focus:ring-offset-md-surface">
                   <SelectValue placeholder="Course" />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Courses</SelectItem>
-                  <SelectItem value="BCA">BCA</SelectItem>
-                  <SelectItem value="MCA">MCA</SelectItem>
+                <SelectContent className="rounded-2xl border-0 bg-md-surface-container shadow-lg text-md-on-surface text-xs font-medium">
+                  <SelectItem value="all" className="rounded-xl focus:bg-md-secondary-container focus:text-md-on-secondary-container">All Courses</SelectItem>
+                  <SelectItem value="BCA" className="rounded-xl focus:bg-md-secondary-container focus:text-md-on-secondary-container">BCA</SelectItem>
+                  <SelectItem value="MCA" className="rounded-xl focus:bg-md-secondary-container focus:text-md-on-secondary-container">MCA</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           )}
-          
+
           <ThemeToggle />
           <NotificationDropdown />
-          
-          <div className="md:hidden">
-            <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
-              <span className="font-medium text-sm">{userInitials}</span>
+
+          <div className="md:hidden shrink-0">
+            <div className="w-10 h-10 rounded-full bg-md-secondary-container text-md-on-secondary-container flex items-center justify-center shadow-sm">
+              <span className="font-medium text-xs">{userInitials}</span>
             </div>
           </div>
         </div>

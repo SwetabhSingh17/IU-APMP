@@ -6,6 +6,7 @@ import MainLayout from "@/components/layout/main-layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -261,7 +262,7 @@ export default function ManageProject() {
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Supervisor Info */}
-        <div className="flex items-center justify-between p-3 rounded-lg border bg-primary/5 border-primary/20">
+        <div className="flex items-center justify-between p-3 rounded-2xl border bg-primary/5 border-primary/20">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
               <span className="font-semibold text-primary text-sm">
@@ -292,7 +293,7 @@ export default function ManageProject() {
 
         {/* Supervisor Conflict Warning on Card */}
         {group.isSupervisorConflict && (
-          <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+          <div className="p-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
             <div className="flex items-center gap-2.5 text-amber-900 dark:text-amber-300">
               <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <div>
@@ -388,8 +389,8 @@ export default function ManageProject() {
             </Button>
           </div>
           {group.project ? (
-            <div className="flex items-center gap-2.5 p-2.5 rounded-lg border bg-blue-50/50 dark:bg-blue-950/20 border-blue-200/60 dark:border-blue-900/40">
-              <div className="w-8 h-8 rounded-md bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-2.5 p-2.5 rounded-2xl border bg-blue-50/50 dark:bg-blue-950/20 border-blue-200/60 dark:border-blue-900/40">
+              <div className="w-8 h-8 rounded-2xl bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center shrink-0">
                 <FolderGit2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               </div>
               <div className="min-w-0 flex-1">
@@ -407,7 +408,7 @@ export default function ManageProject() {
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between p-2.5 rounded-lg border border-dashed text-xs text-muted-foreground bg-muted/20">
+            <div className="flex items-center justify-between p-2.5 rounded-2xl border border-dashed text-xs text-muted-foreground bg-muted/20">
               <span className="italic">No topic selected by this team yet</span>
             </div>
           )}
@@ -428,7 +429,7 @@ export default function ManageProject() {
           />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {group.members?.map((member: any) => (
-              <div key={member.id} className="flex items-center gap-2.5 p-2 rounded-md bg-muted/50 text-sm">
+              <div key={member.id} className="flex items-center gap-2.5 p-2 rounded-2xl bg-muted/50 text-sm">
                 <div className="w-8 h-8 rounded-full bg-background border flex items-center justify-center text-xs font-semibold shrink-0">
                   {member.firstName[0]}{member.lastName[0]}
                 </div>
@@ -464,7 +465,7 @@ export default function ManageProject() {
       <div className="container mx-auto py-6">
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">Manage Project</h1>
+            <h1 className="text-3xl font-medium tracking-[-0.01em] text-foreground">Manage Project</h1>
             <p className="text-muted-foreground mt-1">Manage and reassign supervisors to student project teams</p>
           </div>
           <CreateTeamDialog />
@@ -472,9 +473,9 @@ export default function ManageProject() {
 
         {/* Supervisor Conflicts Alert Banner */}
         {supervisorConflicts.length > 0 && (
-          <div className="mb-6 p-4 rounded-xl border-2 border-amber-500/40 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
+          <div className="mb-6 p-4 rounded-3xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
             <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5">
+              <div className="p-2 rounded-2xl bg-amber-500/20 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
@@ -502,16 +503,13 @@ export default function ManageProject() {
 
         {/* Search */}
         <div className="mb-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              placeholder="Search by team name, supervisor, student name or enrollment..."
-              className="pl-10"
-              aria-label="Search projects"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+          <SearchBar
+            placeholder="Search by team name, supervisor, student name or enrollment..."
+            aria-label="Search projects"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery("")}
+          />
         </div>
 
         {isLoadingAllGroups ? (
@@ -597,7 +595,7 @@ export default function ManageProject() {
             <div className="space-y-4 py-2">
               {/* Currently Assigned Card */}
               {targetGroup?.supervisor && (
-                <div className="flex items-center justify-between px-3 py-2 rounded-md bg-muted/40 border text-xs">
+                <div className="flex items-center justify-between px-3 py-2 rounded-2xl bg-muted/40 border text-xs">
                   <span className="text-muted-foreground">Currently Assigned:</span>
                   <span className="font-semibold text-foreground">
                     {targetGroup.supervisor.prefix ? `${targetGroup.supervisor.prefix} ` : ""}
@@ -612,26 +610,15 @@ export default function ManageProject() {
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Search Supervisor Name
                 </label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                  <Input
-                    placeholder="Search by supervisor name, prefix, department..."
-                    className="pl-9 pr-8"
-                    value={supervisorSearchQuery}
-                    onChange={(e) => setSupervisorSearchQuery(e.target.value)}
-                    autoFocus
-                  />
-                  {supervisorSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSupervisorSearchQuery("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground hover:text-foreground p-1"
-                      aria-label="Clear search"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
+                <SearchBar
+                  size="sm"
+                  placeholder="Search by supervisor name, prefix, department..."
+                  aria-label="Search supervisor name"
+                  value={supervisorSearchQuery}
+                  onChange={(e) => setSupervisorSearchQuery(e.target.value)}
+                  onClear={() => setSupervisorSearchQuery("")}
+                  autoFocus
+                />
               </div>
 
               {/* Filtered Supervisor List */}
@@ -640,7 +627,7 @@ export default function ManageProject() {
                   <span>Available Faculty</span>
                   <span>{filteredSupervisors.length} found</span>
                 </div>
-                <div className="max-h-60 overflow-y-auto space-y-1 border rounded-lg p-1.5 bg-muted/20">
+                <div className="max-h-60 overflow-y-auto space-y-1 border rounded-2xl p-1.5 bg-muted/20">
                   {filteredSupervisors.length === 0 ? (
                     <div className="py-8 text-center text-muted-foreground">
                       <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
@@ -663,7 +650,7 @@ export default function ManageProject() {
                               setSelectedSupervisorId(s.id.toString());
                             }
                           }}
-                          className={`flex items-center justify-between p-2.5 rounded-md cursor-pointer transition-all ${
+                          className={`flex items-center justify-between p-2.5 rounded-2xl cursor-pointer transition-all ${
                             isSelected
                               ? "bg-primary/15 border border-primary/40 text-primary shadow-xs"
                               : "hover:bg-muted/80 text-foreground border border-transparent"
@@ -760,7 +747,7 @@ export default function ManageProject() {
 
             <div className="space-y-4 pt-2 flex-1 overflow-hidden flex flex-col">
               {/* Current Status Info */}
-              <div className="bg-muted/40 rounded-lg p-3 border text-xs space-y-1.5 shrink-0">
+              <div className="bg-muted/40 rounded-2xl p-3 border text-xs space-y-1.5 shrink-0">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Team Course:</span>
                   <Badge variant="outline" className="font-semibold">
@@ -793,15 +780,15 @@ export default function ManageProject() {
               </div>
 
               {/* Topic Search Input */}
-              <div className="relative shrink-0">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                <Input
-                  placeholder="Search topics by code, title, domain, tech, or proposer..."
-                  className="pl-9 h-9 text-sm"
-                  value={topicSearchQuery}
-                  onChange={(e) => setTopicSearchQuery(e.target.value)}
-                />
-              </div>
+              <SearchBar
+                size="sm"
+                containerClassName="shrink-0"
+                placeholder="Search topics by code, title, domain, tech, or proposer..."
+                aria-label="Search topics"
+                value={topicSearchQuery}
+                onChange={(e) => setTopicSearchQuery(e.target.value)}
+                onClear={() => setTopicSearchQuery("")}
+              />
 
               {/* Scrollable Topics List */}
               <div className="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[220px] max-h-[340px]">
@@ -849,7 +836,7 @@ export default function ManageProject() {
                             setSelectedTopicId(topic.id.toString());
                           }
                         }}
-                        className={`p-3 rounded-lg border transition-all text-left flex items-start justify-between gap-3 ${
+                        className={`p-3 rounded-2xl border transition-all text-left flex items-start justify-between gap-3 ${
                           isTakenByOther
                             ? "opacity-50 cursor-not-allowed bg-muted/20 border-dashed"
                             : isSelected
@@ -979,7 +966,7 @@ export default function ManageProject() {
                 Are you sure you want to remove <strong>{deleteConfirmGroup?.name}</strong>?
               </DialogDescription>
             </DialogHeader>
-            <div className="text-sm space-y-2 py-3 bg-muted/40 rounded-lg p-3 border">
+            <div className="text-sm space-y-2 py-3 bg-muted/40 rounded-2xl p-3 border">
               <p className="text-foreground font-medium">Important Information:</p>
               <p className="text-muted-foreground">
                 • <strong>Student accounts will NOT be deleted</strong>. All {deleteConfirmGroup?.members?.length || 0} student member accounts remain completely active in the system.

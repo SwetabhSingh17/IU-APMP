@@ -220,7 +220,7 @@ export default function Topics() {
     <MainLayout>
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-foreground mb-1">My Topics</h1>
+          <h1 className="text-2xl font-medium tracking-[-0.01em] text-foreground mb-1">My Topics</h1>
           <p className="text-muted-foreground">Manage your submitted project topics</p>
         </div>
         <Button onClick={() => setIsSubmitModalOpen(true)}>Submit New Topic</Button>
@@ -415,7 +415,7 @@ export default function Topics() {
                       <button
                         type="button"
                         onClick={() => field.onChange("BCA")}
-                        className={`p-3 rounded-lg border text-left transition-all duration-200 flex flex-col justify-between ${
+                        className={`p-3 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
                           field.value === "BCA"
                             ? "border-primary bg-primary/10 ring-2 ring-primary/30 shadow-sm"
                             : "border-input hover:border-primary/40 hover:bg-muted/30"
@@ -435,7 +435,7 @@ export default function Topics() {
                       <button
                         type="button"
                         onClick={() => field.onChange("MCA")}
-                        className={`p-3 rounded-lg border text-left transition-all duration-200 flex flex-col justify-between ${
+                        className={`p-3 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
                           field.value === "MCA"
                             ? "border-primary bg-primary/10 ring-2 ring-primary/30 shadow-sm"
                             : "border-input hover:border-primary/40 hover:bg-muted/30"
@@ -579,7 +579,7 @@ export default function Topics() {
                       <button
                         type="button"
                         onClick={() => field.onChange("BCA")}
-                        className={`p-3 rounded-lg border text-left transition-all duration-200 flex flex-col justify-between ${
+                        className={`p-3 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
                           field.value === "BCA"
                             ? "border-primary bg-primary/10 ring-2 ring-primary/30 shadow-sm"
                             : "border-input hover:border-primary/40 hover:bg-muted/30"
@@ -599,7 +599,7 @@ export default function Topics() {
                       <button
                         type="button"
                         onClick={() => field.onChange("MCA")}
-                        className={`p-3 rounded-lg border text-left transition-all duration-200 flex flex-col justify-between ${
+                        className={`p-3 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
                           field.value === "MCA"
                             ? "border-primary bg-primary/10 ring-2 ring-primary/30 shadow-sm"
                             : "border-input hover:border-primary/40 hover:bg-muted/30"
@@ -659,7 +659,7 @@ function TopicCard({ topic, onEdit, onDelete, onEndorse, onReject, isSuggestion 
       <CardHeader className="pb-3">
         {topic.topicCode && (
           <div className="mb-1">
-            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-md-primary-container text-md-on-primary-container px-3">
               {topic.topicCode}
             </span>
           </div>

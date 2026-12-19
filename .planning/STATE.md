@@ -16,12 +16,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-06)
 
 **Core value:** Streamline and govern the academic project lifecycle with strict course isolation (BCA vs MCA), balanced faculty mentorship workload limits, and transparent real-time status reflection across all departmental stakeholders.
-**Current focus:** Milestone v2.4.1 Complete (Security Hardening Patch)
+**Current focus:** Milestone v2.4.2 Complete (Material You UI Overhaul)
 
 ## Current Position
 
-Milestone: v2.4.1 (Active Release)
-Last activity: 2026-12-19 — Completed v2.4.1 security patch (Critical #1–#2, High #3–#9, #11–#13, #15 + partial #10/#14)
+Milestone: v2.4.2 (Active Release)
+Last activity: 2026-12-19 — Completed v2.4.2 Material You (MD3) UI overhaul, pill inputs & `<SearchBar />`, System Management & Settings redesign, and app-wide alignment pass
 
 ## Performance Metrics
 

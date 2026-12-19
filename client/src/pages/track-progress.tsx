@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import ProgressBar from "@/components/dashboard/progress-bar";
 import { Search, FileText, FileDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { UserRole, ProjectMilestone, StudentProject, ProjectTopic, User } from "@shared/schema";
 import Modal from "@/components/ui/modal";
@@ -193,7 +194,7 @@ export default function TrackProgress() {
                     <TableCell className="font-medium">
                       <div className="space-y-1 max-w-xs">
                         {project.topic?.topicCode && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-md-primary-container text-md-on-primary-container px-2.5">
                             {project.topic.topicCode}
                           </span>
                         )}
@@ -311,7 +312,7 @@ export default function TrackProgress() {
   return (
     <MainLayout>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground mb-1">Progress Tracking</h1>
+        <h1 className="text-2xl font-medium tracking-[-0.01em] text-foreground mb-1">Progress Tracking</h1>
         <p className="text-muted-foreground">Monitor and track the progress of student projects</p>
       </div>
 
@@ -364,22 +365,20 @@ export default function TrackProgress() {
                 <CardTitle>Projects Overview</CardTitle>
                 <CardDescription>Monitor and track all student projects</CardDescription>
               </div>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <div className="relative flex-1 md:max-w-xs">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search projects..."
-                    className="pl-10"
-                    aria-label="Search progress reports"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <SearchBar
+                  containerClassName="flex-1 md:min-w-[260px] md:max-w-xs"
+                  placeholder="Search projects..."
+                  aria-label="Search progress reports"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onClear={() => setSearchQuery("")}
+                />
                 <Button
                   onClick={() => exportExcelMutation.mutate()}
                   disabled={exportExcelMutation.isPending}
                   variant="outline"
-                  className="gap-2"
+                  className="gap-2 h-12 shrink-0"
                 >
                   <FileDown className="h-4 w-4" />
                   {exportExcelMutation.isPending ? "Exporting..." : "Export as Excel"}
@@ -425,9 +424,9 @@ export default function TrackProgress() {
           description="Detailed information about the selected project"
         >
           <div className="space-y-6">
-            <div className="space-y-2 bg-card/50 p-4 rounded-lg border">
+            <div className="space-y-2 bg-md-surface-container-low p-4 rounded-2xl border-0">
               {selectedProject.topic?.topicCode && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-md-primary-container text-md-on-primary-container px-3">
                   {selectedProject.topic.topicCode}
                 </span>
               )}
@@ -436,7 +435,7 @@ export default function TrackProgress() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-3 rounded-lg border bg-muted/20 space-y-1">
+              <div className="p-3.5 rounded-2xl bg-md-surface-container-low border-0 space-y-1">
                 <p className="text-xs font-semibold text-muted-foreground uppercase">Student</p>
                 <p className="text-sm font-bold text-foreground">
                   {selectedProject.student.firstName} {selectedProject.student.lastName}
@@ -453,7 +452,7 @@ export default function TrackProgress() {
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg border bg-muted/20 space-y-1">
+              <div className="p-3.5 rounded-2xl bg-md-surface-container-low border-0 space-y-1">
                 <p className="text-xs font-semibold text-muted-foreground uppercase">Tentative Supervisor</p>
                 {(() => {
                   const supervisor = selectedProject.supervisor || (selectedProject.topic as any)?.submittedBy;
@@ -469,14 +468,14 @@ export default function TrackProgress() {
                 })()}
               </div>
 
-              <div className="p-3 rounded-lg border bg-muted/20 space-y-1">
+              <div className="p-3.5 rounded-2xl bg-md-surface-container-low border-0 space-y-1">
                 <p className="text-xs font-semibold text-muted-foreground uppercase">Course & Complexity</p>
                 <p className="text-sm font-medium text-foreground">
                   {selectedProject.student.course || selectedProject.topic.course || "BCA"} • {selectedProject.topic.estimatedComplexity} Complexity
                 </p>
               </div>
 
-              <div className="p-3 rounded-lg border bg-muted/20 space-y-1">
+              <div className="p-3.5 rounded-2xl bg-md-surface-container-low border-0 space-y-1">
                 <p className="text-xs font-semibold text-muted-foreground uppercase">Start Date</p>
                 <p className="text-sm font-medium text-foreground">
                   {new Date(selectedProject.createdAt).toLocaleDateString()}
@@ -484,7 +483,7 @@ export default function TrackProgress() {
               </div>
             </div>
 
-            <div className="p-4 rounded-lg border bg-muted/10 space-y-2">
+            <div className="p-4 rounded-2xl bg-md-surface-container-low border-0 space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold text-foreground">Project Milestone Progress</p>
                 <span className="text-sm font-bold text-primary">{selectedProject.progress}%</span>
@@ -502,14 +501,14 @@ export default function TrackProgress() {
 
             <div>
               <p className="text-xs font-semibold text-muted-foreground uppercase mb-1">Technology Stack</p>
-              <p className="text-sm text-foreground bg-muted/30 p-2.5 rounded-md border font-mono text-xs">{selectedProject.topic.technology}</p>
+              <p className="text-sm text-foreground bg-muted/30 p-2.5 rounded-2xl border font-mono text-xs">{selectedProject.topic.technology}</p>
             </div>
 
             {selectedProject?.milestones && selectedProject.milestones.length > 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-muted-foreground uppercase">Milestone Breakdown</p>
                 {selectedProject.milestones.map((milestone: ProjectMilestone) => (
-                  <div key={milestone.id} className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20 text-sm">
+                  <div key={milestone.id} className="flex items-center justify-between p-3 rounded-2xl bg-md-surface-container-low border-0 text-sm">
                     <div>
                       <p className="font-medium text-xs text-foreground">{milestone.title}</p>
                       <p className="text-[11px] text-muted-foreground">{milestone.description}</p>

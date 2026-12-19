@@ -12,15 +12,15 @@ import { generateTopicDemoFormatExcel, parseTopicOnboardingFile } from "../servi
 const ALLOWED_UPLOAD_EXTENSIONS = new Set([".zip", ".json", ".xlsx", ".xls"]);
 
 const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024 }, // 25MB limit for large workbooks
-  fileFilter: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || "").toLowerCase();
-    if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
-      return cb(new Error("Invalid file type. Allowed extensions: .zip, .json, .xlsx, .xls"));
-    }
-    cb(null, true);
-  },
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 25 * 1024 * 1024 }, // 25MB limit for large workbooks
+    fileFilter: (_req, file, cb) => {
+        const ext = path.extname(file.originalname || "").toLowerCase();
+        if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
+            return cb(new Error("Invalid file type. Allowed extensions: .zip, .json, .xlsx, .xls"));
+        }
+        cb(null, true);
+    },
 });
 
 export function registerAdminRoutes(router: Router, storage: DBStorage) {
@@ -229,9 +229,9 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
 
         try {
             const wantsBinary = req.query.multiSheet === 'true' ||
-                                req.body?.multiSheet === true ||
-                                req.query.format === 'xlsx' ||
-                                req.headers['accept']?.includes('application/vnd');
+                req.body?.multiSheet === true ||
+                req.query.format === 'xlsx' ||
+                req.headers['accept']?.includes('application/vnd');
 
             if (wantsBinary) {
                 const buffer = await storage.generateUniversityExcelReport();

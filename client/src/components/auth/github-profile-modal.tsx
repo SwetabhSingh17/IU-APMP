@@ -133,7 +133,7 @@ export function GitHubProfileModal() {
         </DialogHeader>
 
         {errorMessage && (
-          <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3 text-xs text-destructive flex items-center space-x-2">
+          <div className="bg-destructive/10 border border-destructive/30 rounded-2xl p-3 text-xs text-destructive flex items-center space-x-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{errorMessage}</span>
           </div>
@@ -187,7 +187,7 @@ export function GitHubProfileModal() {
                   href={previewProfileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center h-9 w-9 rounded-md border border-border bg-muted/50 hover:bg-muted text-foreground shrink-0"
+                  className="inline-flex items-center justify-center h-10 w-10 rounded-full bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:scale-95 transition-all duration-200 ease-md shrink-0"
                   title="Test profile URL in new tab"
                 >
                   <ExternalLink className="w-4 h-4" />

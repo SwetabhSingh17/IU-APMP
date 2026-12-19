@@ -5,6 +5,7 @@ import MainLayout from "@/components/layout/main-layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -179,21 +180,18 @@ export default function SupervisorEvaluations() {
   return (
     <MainLayout>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground mb-1">Student Evaluations</h1>
+        <h1 className="text-2xl font-medium tracking-[-0.01em] text-foreground mb-1">Student Evaluations</h1>
         <p className="text-muted-foreground">Evaluate and provide feedback for student projects</p>
       </div>
 
       <div className="mb-6">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-          <Input
-            placeholder="Search by student name, email, or project title..."
-            className="pl-10"
-            aria-label="Search evaluations"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
+        <SearchBar
+          placeholder="Search by student name, email, or project title..."
+          aria-label="Search evaluations"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onClear={() => setSearchQuery("")}
+        />
       </div>
 
       <Card>
@@ -347,7 +345,7 @@ export default function SupervisorEvaluations() {
               <Label htmlFor="feedback">Feedback</Label>
               <textarea
                 id="feedback"
-                className="w-full min-h-[100px] p-2 border rounded-md"
+                className="w-full min-h-[100px] p-2 border rounded-2xl"
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
                 placeholder="Enter feedback for the student"

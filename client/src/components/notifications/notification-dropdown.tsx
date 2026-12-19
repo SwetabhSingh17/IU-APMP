@@ -45,18 +45,23 @@ export function NotificationDropdown() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
-          <Bell className="w-6 h-6" />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative text-md-on-surface hover:bg-md-primary/10 hover:text-md-primary"
+          aria-label="Notifications"
+        >
+          <Bell className="h-[1.15rem] w-[1.15rem]" />
           {unreadCount > 0 && (
-            <span className="absolute top-0 right-0 w-2 h-2 bg-destructive rounded-full" />
+            <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-md-error ring-2 ring-md-surface" />
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80">
-        <div className="font-semibold px-4 py-3 text-foreground flex items-center">
-          Notifications
+      <DropdownMenuContent align="end" className="w-80 rounded-3xl p-2">
+        <div className="font-medium px-3 py-2.5 text-md-on-surface flex items-center justify-between">
+          <span>Notifications</span>
           {unreadCount > 0 && (
-            <span className="ml-2 text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+            <span className="text-xs font-medium bg-md-primary-container text-md-on-primary-container px-2.5 py-0.5 rounded-full">
               {unreadCount} new
             </span>
           )}
@@ -67,7 +72,7 @@ export function NotificationDropdown() {
             list.map((notification) => (
               <DropdownMenuItem
                 key={notification.id}
-                className={`flex flex-col gap-1 px-4 py-3 hover:bg-accent transition-colors cursor-pointer ${notification.isRead ? "opacity-70" : ""}`}
+                className={`flex flex-col items-start gap-1 rounded-2xl px-3 py-2.5 transition-colors cursor-pointer ${notification.isRead ? "opacity-70" : ""}`}
                 onClick={() => {
                   if (!notification.isRead) markAsReadMutation.mutate(notification.id);
                 }}

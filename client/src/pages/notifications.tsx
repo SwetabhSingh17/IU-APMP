@@ -6,6 +6,7 @@ import MainLayout from "@/components/layout/main-layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Bell, CheckCheck, Search, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -105,7 +106,7 @@ export default function Notifications() {
   return (
     <MainLayout>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground mb-1">Notifications</h1>
+        <h1 className="text-2xl font-medium tracking-[-0.01em] text-foreground mb-1">Notifications</h1>
         <p className="text-muted-foreground">View and manage your notifications</p>
       </div>
 
@@ -141,19 +142,17 @@ export default function Notifications() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-4 mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input
-                placeholder="Search notifications..."
-                aria-label="Search notifications"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-6">
+            <SearchBar
+              containerClassName="flex-1"
+              placeholder="Search notifications..."
+              aria-label="Search notifications"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onClear={() => setSearchQuery("")}
+            />
             <Select value={filter} onValueChange={(value: 'all' | 'unread') => setFilter(value)}>
-              <SelectTrigger className="w-40">
+              <SelectTrigger className="w-full sm:w-44 h-12 rounded-full border-0 ring-1 ring-inset ring-md-outline-variant/60 bg-md-surface-container-low px-4 text-sm font-medium text-md-on-surface shadow-sm hover:bg-md-surface-container-high focus:ring-2 focus:ring-md-primary">
                 <SelectValue placeholder="Filter notifications" />
               </SelectTrigger>
               <SelectContent>
@@ -167,7 +166,7 @@ export default function Notifications() {
             {filteredNotifications.map((notification) => (
               <div
                 key={notification.id}
-                className={`flex items-start gap-4 p-4 rounded-lg transition-colors cursor-pointer hover:bg-accent/50 ${
+                className={`flex items-start gap-4 p-4 rounded-2xl transition-colors cursor-pointer hover:bg-accent/50 ${
                   notification.isRead ? 'opacity-70 bg-background' : 'bg-accent'
                 }`}
                 onClick={() => {

@@ -323,26 +323,179 @@ export default function Dashboard() {
     staleTime: 2000,
   });
 
+  const renderHeroHeader = ({
+    statusLabel,
+    firstNameDisplay,
+    subtitle,
+    badges,
+    actions,
+  }: {
+    statusLabel: string;
+    firstNameDisplay: string;
+    subtitle: string;
+    badges?: React.ReactNode;
+    actions?: React.ReactNode;
+  }) => (
+    <div className="relative mb-8 overflow-hidden rounded-[28px] md:rounded-[48px] bg-md-surface-container shadow-lg p-6 md:p-10 animate-md-in">
+      {/* Decorative organic Material You blur shapes */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-md-primary/20 blur-3xl mix-blend-multiply dark:mix-blend-normal" />
+        <div className="absolute -bottom-24 left-1/4 h-64 w-64 rounded-[100px] rounded-tr-[20px] bg-md-tertiary/20 blur-3xl mix-blend-multiply dark:mix-blend-normal" />
+        <div className="absolute inset-0 md-aura-wash opacity-80" />
+      </div>
+
+      <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div className="min-w-0 space-y-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="inline-flex items-center gap-2 rounded-full bg-md-secondary-container px-3.5 py-1 text-xs font-medium tracking-[0.01em] text-md-on-secondary-container">
+              <span className="h-2 w-2 rounded-full bg-md-tertiary animate-pulse" aria-hidden="true" />
+              {statusLabel}
+            </span>
+            {badges}
+          </div>
+          <h1 className="text-3xl md:text-5xl font-medium tracking-[-0.01em] leading-[1.2] text-md-on-surface">
+            Welcome back,{" "}
+            <span className="text-md-primary">
+              {firstNameDisplay}!
+            </span>
+          </h1>
+          <p className="text-base md:text-lg text-md-on-surface-variant max-w-2xl leading-relaxed">
+            {subtitle}
+          </p>
+        </div>
+        {actions && (
+          <div className="flex items-center gap-3 flex-wrap shrink-0">
+            {actions}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderPhaseBarChart = () => {
+    const phases = stats?.projectPhases ?? {
+      topicSelection: 0,
+      research: 0,
+      implementation: 0,
+      testing: 0,
+    };
+    const items = [
+      {
+        key: "topicSelection",
+        label: "Topic",
+        fullLabel: "Topic Selection",
+        value: Math.max(0, Math.min(100, Math.round(phases.topicSelection || 0))),
+        barClass:
+          "bg-md-primary shadow-sm",
+        dotClass: "bg-md-primary",
+      },
+      {
+        key: "research",
+        label: "Research",
+        fullLabel: "Research",
+        value: Math.max(0, Math.min(100, Math.round(phases.research || 0))),
+        barClass:
+          "bg-md-tertiary shadow-sm",
+        dotClass: "bg-md-tertiary",
+      },
+      {
+        key: "implementation",
+        label: "Build",
+        fullLabel: "Implementation",
+        value: Math.max(0, Math.min(100, Math.round(phases.implementation || 0))),
+        barClass:
+          "bg-gradient-to-t from-md-primary to-md-tertiary shadow-sm",
+        dotClass: "bg-md-primary",
+      },
+      {
+        key: "testing",
+        label: "Testing",
+        fullLabel: "Testing",
+        value: Math.max(0, Math.min(100, Math.round(phases.testing || 0))),
+        barClass:
+          "bg-md-primary/70 shadow-sm",
+        dotClass: "bg-md-primary/70",
+      },
+    ];
+
+    return (
+      <div className="rounded-3xl bg-md-surface-container-low shadow-inner p-5">
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-md-primary" aria-hidden="true" />
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">
+              Phase Velocity Matrix
+            </span>
+          </div>
+          <span className="rounded-full bg-md-secondary-container px-2.5 py-0.5 text-[11px] font-semibold text-md-primary tabular-nums">
+            Avg {Math.round(stats?.averageProgress ?? 0)}%
+          </span>
+        </div>
+
+        <div className="relative h-36 grid grid-cols-4 gap-3 sm:gap-5 items-end pt-6 pb-1">
+          <div className="pointer-events-none absolute inset-x-0 top-6 border-t border-dashed border-md-outline-variant/50" />
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-md-outline-variant/50" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-1 border-t border-md-outline-variant/50" />
+
+          {items.map((item) => (
+            <div
+              key={item.key}
+              className="group relative z-10 flex h-full flex-col items-center justify-end gap-2"
+              title={`${item.fullLabel}: ${item.value}%`}
+            >
+              <span className="text-xs font-bold tabular-nums text-md-on-surface transition-colors group-hover:text-md-primary">
+                {item.value}%
+              </span>
+              <div className="flex h-full w-full max-w-[44px] items-end rounded-full bg-md-surface-container shadow-inner p-1.5">
+                <div
+                  className={`w-full rounded-full transition-all duration-500 ease-md motion-reduce:transition-none ${item.barClass}`}
+                  style={{ height: `${item.value > 0 ? Math.max(item.value, 10) : 6}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-4 gap-3 sm:gap-5 mt-3 text-center">
+          {items.map((item) => (
+            <div key={item.key} className="flex items-center justify-center gap-1.5 min-w-0">
+              <span className={`h-2 w-2 rounded-full shrink-0 ${item.dotClass}`} aria-hidden="true" />
+              <span className="text-[11px] font-medium text-md-on-surface-variant truncate">
+                {item.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   const renderRecentActivityCard = (title: string, emptyText: string) => (
-    <Card>
-      <CardHeader className="pb-3 border-b border-border flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-lg font-semibold flex items-center gap-2">
-          <Bell className="w-4 h-4 text-primary" />
+    <Card className="border-0">
+      <CardHeader className="pb-4 border-b border-md-outline-variant/50 flex flex-row items-center justify-between space-y-0 gap-2">
+        <CardTitle className="text-base md:text-lg font-bold text-md-on-surface flex items-center gap-2.5">
+          <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-md-surface-container-low text-md-primary">
+            <Bell className="w-4 h-4" />
+          </span>
           {title}
         </CardTitle>
-        <Badge variant="outline" className="text-[11px] font-medium">
-          Live (30s)
+        <Badge
+          variant="outline"
+          className="rounded-full border-0 bg-md-surface-container-low px-3 py-1 text-[11px] font-medium text-md-tertiary shrink-0 inline-flex items-center gap-1.5"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-md-tertiary animate-pulse" aria-hidden="true" />
+          Live · 30s
         </Badge>
       </CardHeader>
-      <CardContent className="p-4">
+      <CardContent className="p-6">
         {isLoadingActivities ? (
           <div className="space-y-4">
             {Array(4).fill(0).map((_, i) => (
               <div key={i} className="flex items-start space-x-3">
-                <Skeleton className="h-9 w-9 rounded-full shrink-0" />
+                <Skeleton className="h-9 w-9 rounded-2xl shrink-0" />
                 <div className="space-y-2 flex-1">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/3" />
+                  <Skeleton className="h-4 w-3/4 rounded-xl" />
+                  <Skeleton className="h-3 w-1/3 rounded-xl" />
                 </div>
               </div>
             ))}
@@ -360,7 +513,7 @@ export default function Dashboard() {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground text-center py-8">
+          <p className="text-xs font-medium text-md-on-surface-variant text-center py-8">
             {emptyText}
           </p>
         )}
@@ -369,12 +522,12 @@ export default function Dashboard() {
   );
 
   const renderStatsSkeleton = () => (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
       {Array(4).fill(0).map((_, i) => (
-        <Card key={i} className="p-4">
-          <Skeleton className="h-5 w-28 mb-2" />
-          <Skeleton className="h-8 w-16 mb-2" />
-          <Skeleton className="h-4 w-32" />
+        <Card key={i} className="p-6 rounded-3xl border-0">
+          <Skeleton className="h-3 w-28 mb-3 rounded-full" />
+          <Skeleton className="h-8 w-20 mb-3 rounded-xl" />
+          <Skeleton className="h-3 w-36 rounded-full" />
         </Card>
       ))}
     </div>
@@ -383,30 +536,33 @@ export default function Dashboard() {
   const renderConflictBanners = () => (
     <>
       {conflicts.length > 0 && (
-        <Card className="mb-6 border-2 border-amber-500/60 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-orange-500/15 shadow-sm">
+        <Card
+          className="mb-8 border-0 animate-md-in"
+          style={{ animationDelay: "60ms", animationFillMode: "both" }}
+        >
           <CardHeader className="pb-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="h-11 w-11 rounded-2xl bg-md-surface-container-low flex items-center justify-center text-amber-500 shrink-0">
                   <AlertTriangle className="h-5 w-5 animate-pulse" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <CardTitle className="text-lg font-bold text-amber-900 dark:text-amber-300">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <CardTitle className="text-lg font-bold text-md-on-surface">
                       Enrolment Conflict Detected
                     </CardTitle>
-                    <span className="bg-destructive text-destructive-foreground text-xs font-bold px-2 py-0.5 rounded-full">
+                    <span className="bg-md-error text-md-on-error text-[10px] font-semibold px-2.5 py-0.5 rounded-full">
                       {conflicts.length} {conflicts.length === 1 ? "Conflict" : "Conflicts"}
                     </span>
                   </div>
-                  <CardDescription className="text-amber-800/90 dark:text-amber-400/90 mt-0.5">
+                  <CardDescription className="text-md-on-surface-variant mt-0.5">
                     The system detected multiple students sharing the same enrolment number. Please resolve the conflict by changing their enrolment number.
                   </CardDescription>
                 </div>
               </div>
               <Button
                 variant="destructive"
-                className="shrink-0 font-semibold shadow-sm"
+                className="shrink-0 rounded-full font-semibold"
                 onClick={() => setIsConflictModalOpen(true)}
               >
                 <AlertCircle className="w-4 h-4 mr-2" />
@@ -415,22 +571,22 @@ export default function Dashboard() {
             </div>
           </CardHeader>
           <CardContent className="pt-0">
-            <div className="bg-background/80 dark:bg-background/40 backdrop-blur rounded-lg p-3 border border-amber-500/20 divide-y divide-border">
+            <div className="bg-md-surface-container-low border-0 rounded-2xl p-4 divide-y divide-md-outline-variant/40">
               {conflicts.map((conflict) => (
                 <div key={conflict.enrollmentNumber} className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-semibold bg-muted px-2 py-0.5 rounded text-xs border border-border">
+                    <span className="font-mono font-semibold bg-md-secondary-container text-amber-600 dark:text-amber-400 px-2.5 py-0.5 rounded-full text-[11px]">
                       {conflict.enrollmentNumber}
                     </span>
-                    <span className="text-muted-foreground text-xs">shared by:</span>
-                    <span className="font-medium text-foreground text-xs">
+                    <span className="text-md-on-surface-variant text-xs">shared by:</span>
+                    <span className="font-medium text-md-on-surface text-xs">
                       {conflict.students.map(s => `${s.firstName} ${s.lastName} (${s.projectTeamId ? `Team ${s.projectTeamId}` : (s.groupName || 'No Team')})`).join(" & ")}
                     </span>
                   </div>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="text-xs h-7 self-start sm:self-auto border-amber-500/40 hover:bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                    className="rounded-full text-xs h-8 self-start sm:self-auto text-amber-600 dark:text-amber-400"
                     onClick={() => setIsConflictModalOpen(true)}
                   >
                     Change Enrolment
@@ -443,29 +599,32 @@ export default function Dashboard() {
       )}
 
       {supervisorConflicts.length > 0 && (
-        <Card className="mb-6 border-2 border-indigo-500/60 bg-gradient-to-r from-indigo-500/15 via-purple-500/10 to-amber-500/15 shadow-sm">
+        <Card
+          className="mb-8 border-0 animate-md-in"
+          style={{ animationDelay: "90ms", animationFillMode: "both" }}
+        >
           <CardHeader className="pb-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-full bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="h-11 w-11 rounded-2xl bg-md-surface-container-low flex items-center justify-center text-md-primary shrink-0">
                   <ShieldAlert className="h-5 w-5 animate-pulse" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <CardTitle className="text-lg font-bold text-indigo-950 dark:text-indigo-200">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <CardTitle className="text-lg font-bold text-md-on-surface">
                       Supervisor Allotment Conflict Detected
                     </CardTitle>
-                    <span className="bg-indigo-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                    <span className="bg-md-primary text-md-on-primary text-[10px] font-semibold px-2.5 py-0.5 rounded-full">
                       {supervisorConflicts.length} {supervisorConflicts.length === 1 ? "Conflict" : "Conflicts"}
                     </span>
                   </div>
-                  <CardDescription className="text-indigo-900/80 dark:text-indigo-300/80 mt-0.5">
+                  <CardDescription className="text-md-on-surface-variant mt-0.5">
                     The system detected {supervisorConflicts.length} team(s) where the allotted supervisor differs from the project topic proposer. Reconcile with <strong>Option 1 (Copy Project)</strong> or <strong>Option 2 (Migrate Project)</strong>.
                   </CardDescription>
                 </div>
               </div>
               <Button
-                className="shrink-0 font-semibold shadow-sm bg-indigo-600 hover:bg-indigo-700 text-white"
+                className="shrink-0 rounded-full font-semibold"
                 onClick={() => setIsSupervisorConflictModalOpen(true)}
               >
                 <AlertCircle className="w-4 h-4 mr-2" />
@@ -474,28 +633,28 @@ export default function Dashboard() {
             </div>
           </CardHeader>
           <CardContent className="pt-0">
-            <div className="bg-background/80 dark:bg-background/40 backdrop-blur rounded-lg p-3 border border-indigo-500/20 divide-y divide-border">
+            <div className="bg-md-surface-container-low border-0 rounded-2xl p-4 divide-y divide-md-outline-variant/40">
               {supervisorConflicts.slice(0, 3).map((conflict) => (
                 <div key={conflict.groupId} className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-foreground text-xs">
+                    <span className="font-semibold text-md-on-surface text-xs">
                       {conflict.groupName} ({conflict.projectTeamId || conflict.course})
                     </span>
-                    <span className="text-muted-foreground text-xs">•</span>
-                    <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded text-primary">
+                    <span className="text-md-on-surface-variant text-xs">•</span>
+                    <span className="font-mono text-[10px] font-semibold bg-md-secondary-container px-2.5 py-0.5 rounded-full text-md-primary">
                       {conflict.topicCode || `TOPIC-${conflict.topicId}`}
                     </span>
-                    <span className="text-xs text-foreground font-medium truncate max-w-[200px]" title={conflict.topicTitle}>
+                    <span className="text-xs text-md-on-surface font-medium truncate max-w-[200px]" title={conflict.topicTitle}>
                       "{conflict.topicTitle}"
                     </span>
-                    <span className="text-xs text-muted-foreground">
-                      (Old: <strong className="text-foreground">{conflict.oldSupervisor.name}</strong> ➔ New: <strong className="text-primary">{conflict.newSupervisor.name}</strong>)
+                    <span className="text-xs text-md-on-surface-variant">
+                      (Old: <strong className="text-md-on-surface">{conflict.oldSupervisor.name}</strong> ➔ New: <strong className="text-md-tertiary">{conflict.newSupervisor.name}</strong>)
                     </span>
                   </div>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="text-xs h-7 self-start sm:self-auto border-indigo-500/40 hover:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+                    className="rounded-full text-xs h-8 self-start sm:self-auto text-md-primary"
                     onClick={() => setIsSupervisorConflictModalOpen(true)}
                   >
                     Resolve
@@ -507,7 +666,7 @@ export default function Dashboard() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-xs text-indigo-600 dark:text-indigo-400 h-6"
+                    className="rounded-full text-xs text-md-primary h-8"
                     onClick={() => setIsSupervisorConflictModalOpen(true)}
                   >
                     View all {supervisorConflicts.length} supervisor conflicts →
@@ -535,25 +694,32 @@ export default function Dashboard() {
       return (
         <>
           {/* Student Header */}
-          <div className="mb-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap mb-1">
-                  <h1 className="text-2xl font-bold text-foreground">Welcome back, {user.firstName}!</h1>
-                  {(user as any).course && (
-                    <Badge variant="outline" className="text-xs font-semibold border-primary/30 text-primary bg-primary/5">
-                      {(user as any).course} Student
-                    </Badge>
-                  )}
-                  {(user as any).enrollmentNumber && (
-                    <Badge variant="secondary" className="font-mono text-xs">
-                      {(user as any).enrollmentNumber}
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-muted-foreground">Track your academic project milestones, faculty mentorship, team GitHub details, and evaluations.</p>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
+          {renderHeroHeader({
+            statusLabel: "Student Workspace · Live",
+            firstNameDisplay: user.firstName,
+            subtitle: "Track your academic project milestones, faculty mentorship, team GitHub details, and evaluations.",
+            badges: (
+              <>
+                {(user as any).course && (
+                  <Badge
+                    variant="outline"
+                    className="rounded-full border-0 bg-md-secondary-container px-3 py-1 text-xs font-semibold text-md-primary"
+                  >
+                    {(user as any).course} Student
+                  </Badge>
+                )}
+                {(user as any).enrollmentNumber && (
+                  <Badge
+                    variant="secondary"
+                    className="rounded-full border-0 bg-md-surface-container-low px-3 py-1 font-mono text-[11px] font-medium text-md-on-surface"
+                  >
+                    {(user as any).enrollmentNumber}
+                  </Badge>
+                )}
+              </>
+            ),
+            actions: (
+              <>
                 <GitHubBadge
                   githubUsername={studentGithub}
                   githubProfileUrl={(user as any).githubProfileUrl}
@@ -562,22 +728,25 @@ export default function Dashboard() {
                   showMissing
                 />
                 <Link href="/settings">
-                  <Button variant="outline" size="sm" className="h-7 text-xs">
+                  <Button variant="outline" size="sm" className="rounded-full px-4 h-10 text-xs font-semibold">
                     {studentGithub ? "Edit GitHub" : "Link GitHub"}
                   </Button>
                 </Link>
-              </div>
-            </div>
-          </div>
+              </>
+            ),
+          })}
 
           {/* Student KPI Summary Cards */}
           {isLoadingStats ? renderStatsSkeleton() : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div
+              className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-8 animate-md-in"
+              style={{ animationDelay: "60ms", animationFillMode: "both" }}
+            >
               <StatsCard
                 title="Project Progress"
                 value={`${progressPct}%`}
-                icon={<BarChart3 className="w-6 h-6 text-primary" />}
-                iconBgColor="bg-primary/10"
+                icon={<BarChart3 className="w-6 h-6 text-md-primary" />}
+                iconBgColor="bg-transparent"
                 borderColor="primary"
                 change={{
                   value: sStats?.milestonesTotal ? `${sStats.milestonesCompleted}/${sStats.milestonesTotal}` : (project ? "Active" : "Not allotted"),
@@ -589,8 +758,8 @@ export default function Dashboard() {
               <StatsCard
                 title="Evaluation Score"
                 value={sStats?.latestScore !== null && sStats?.latestScore !== undefined ? `${sStats.latestScore}/100` : "Pending"}
-                icon={<Award className="w-6 h-6 text-secondary" />}
-                iconBgColor="bg-secondary/10"
+                icon={<Award className="w-6 h-6 text-md-tertiary" />}
+                iconBgColor="bg-transparent"
                 borderColor="secondary"
                 change={{
                   value: sStats?.assessmentsCount ? `${sStats.assessmentsCount}` : "Awaiting",
@@ -602,8 +771,8 @@ export default function Dashboard() {
               <StatsCard
                 title="Project Team"
                 value={team ? `${team.memberCount}/${team.maxSize}` : "No Team"}
-                icon={<Users className="w-6 h-6 text-accent" />}
-                iconBgColor="bg-accent/10"
+                icon={<Users className="w-6 h-6 text-md-primary" />}
+                iconBgColor="bg-transparent"
                 borderColor="accent"
                 change={{
                   value: team?.projectTeamId || team?.name || `${sStats?.availableCourseTopics ?? 0}`,
@@ -615,8 +784,8 @@ export default function Dashboard() {
               <StatsCard
                 title="GitHub Profile"
                 value={studentGithub ? `@${studentGithub}` : "Missing"}
-                icon={<FolderGit2 className="w-6 h-6 text-primary" />}
-                iconBgColor={studentGithub ? "bg-emerald-500/10" : "bg-destructive/10"}
+                icon={<FolderGit2 className={`w-6 h-6 ${studentGithub ? "text-md-tertiary" : "text-md-error"}`} />}
+                iconBgColor="bg-transparent"
                 borderColor={studentGithub ? "secondary" : "destructive"}
                 change={{
                   value: (user as any).githubRepoUrl ? "Repository linked" : (studentGithub ? "Profile active" : "Action required"),
@@ -629,94 +798,106 @@ export default function Dashboard() {
           )}
 
           {/* Student Primary Project + Mentor Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
+          <div
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8 animate-md-in"
+            style={{ animationDelay: "120ms", animationFillMode: "both" }}
+          >
             {isLoadingMyProjects ? (
-              <Skeleton className="h-44 col-span-full" />
+              <Skeleton className="h-48 col-span-full rounded-3xl" />
             ) : project ? (
               <>
-                <Card className="col-span-1 md:col-span-2 bg-gradient-to-br from-primary/5 to-transparent border-primary/20">
+                <Card className="col-span-1 md:col-span-2 border-0">
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2 flex-wrap">
                         {project.topic?.topicCode && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                          <span className="inline-flex items-center px-3 py-1 rounded-full font-mono text-[11px] font-bold bg-md-surface-container-low text-md-primary">
                             {project.topic.topicCode}
                           </span>
                         )}
                         {project.topic?.course && (
-                          <Badge variant="outline" className="text-xs font-semibold border-primary/30 text-primary bg-primary/5">
+                          <Badge
+                            variant="outline"
+                            className="rounded-full border-0 bg-md-secondary-container px-3 py-1 text-[11px] font-medium text-md-on-surface-variant"
+                          >
                             {project.topic.course}
                           </Badge>
                         )}
                       </div>
                       <Link href="/projects">
-                        <Button size="sm" variant="outline" className="h-7 text-xs">
+                        <Button size="sm" variant="outline" className="rounded-full h-9 px-4 text-xs font-semibold">
                           Open Project Workspace
-                          <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                          <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                         </Button>
                       </Link>
                     </div>
-                    <CardTitle className="text-xl text-primary mt-1">{project.topic?.title}</CardTitle>
+                    <CardTitle className="text-xl md:text-2xl font-bold text-md-on-surface mt-3">{project.topic?.title}</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <p className="text-muted-foreground line-clamp-3 text-sm">{project.topic?.description}</p>
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-medium">
-                        <span className="text-muted-foreground">Completion Progress</span>
-                        <span className="text-foreground font-semibold">{progressPct}%</span>
+                    <p className="text-md-on-surface-variant line-clamp-3 text-sm leading-relaxed">{project.topic?.description}</p>
+                    <div className="rounded-2xl bg-md-surface-container-low border-0 p-4 space-y-2.5">
+                      <div className="flex justify-between items-center">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Completion Progress</span>
+                        <span className="text-xs font-bold tabular-nums text-md-primary">{progressPct}%</span>
                       </div>
-                      <Progress value={progressPct} className="h-2" />
+                      <Progress
+                        value={progressPct}
+                        className="h-3 rounded-full bg-md-surface-container-low shadow-inner [&>div]:bg-gradient-to-r [&>div]:from-md-primary [&>div]:to-md-tertiary [&>div]:rounded-full"
+                      />
                     </div>
-                    <div className="flex flex-wrap gap-4 text-sm">
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-muted-foreground" />
-                        <span>Status: <span className="capitalize font-medium">{project.status?.replace('_', ' ')}</span></span>
+                    <div className="flex flex-wrap gap-3 text-xs">
+                      <div className="inline-flex items-center gap-2 rounded-full bg-md-secondary-container px-3.5 py-1.5 border-0">
+                        <Clock className="w-3.5 h-3.5 text-md-tertiary" />
+                        <span className="text-md-on-surface-variant">Status:</span>
+                        <span className="capitalize font-semibold text-md-on-surface">{project.status?.replace('_', ' ')}</span>
                       </div>
                       {project.topic?.technology && (
-                        <div className="flex items-center gap-2">
-                          <FileText className="w-4 h-4 text-muted-foreground" />
-                          <span>{project.topic.technology}</span>
+                        <div className="inline-flex items-center gap-2 rounded-full bg-md-secondary-container px-3.5 py-1.5 border-0">
+                          <FileText className="w-3.5 h-3.5 text-md-primary" />
+                          <span className="font-medium text-md-on-surface">{project.topic.technology}</span>
                         </div>
                       )}
                     </div>
                   </CardContent>
                 </Card>
 
-                <Card>
-                  <CardHeader className="pb-3 border-b border-border">
-                    <CardTitle className="text-lg flex items-center gap-2">
-                      <GraduationCap className="w-4 h-4 text-primary" />
+                <Card className="border-0">
+                  <CardHeader className="pb-4 border-b border-md-outline-variant/50">
+                    <CardTitle className="text-lg font-bold text-md-on-surface flex items-center gap-2.5">
+                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-md-surface-container-low text-md-tertiary">
+                        <GraduationCap className="w-4 h-4" />
+                      </span>
                       Assigned Mentor
                     </CardTitle>
                   </CardHeader>
-                  <CardContent className="pt-4">
+                  <CardContent className="pt-5">
                     {supervisor ? (
                       <div className="flex items-start gap-4">
-                        <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg shrink-0">
+                        <div className="w-12 h-12 rounded-2xl bg-md-surface-container-low text-md-primary flex items-center justify-center font-medium text-lg shrink-0">
                           {supervisor.firstName?.[0]}{supervisor.lastName?.[0]}
                         </div>
                         <div className="min-w-0 space-y-1">
-                          <p className="font-semibold text-foreground truncate">
+                          <p className="font-semibold text-md-on-surface truncate">
                             {supervisor.prefix ? `${supervisor.prefix} ` : ""}{supervisor.firstName} {supervisor.lastName}
                           </p>
                           {supervisor.designation && (
-                            <p className="text-xs font-medium text-primary truncate">{supervisor.designation}</p>
+                            <p className="text-[11px] font-semibold text-md-primary truncate">{supervisor.designation}</p>
                           )}
                           {supervisor.department && (
-                            <p className="text-xs text-muted-foreground truncate">{supervisor.department}</p>
+                            <p className="text-xs text-md-on-surface-variant truncate">{supervisor.department}</p>
                           )}
                           {supervisor.email && (
-                            <p className="text-xs text-muted-foreground truncate">{supervisor.email}</p>
+                            <p className="font-mono text-[11px] text-md-on-surface-variant truncate">{supervisor.email}</p>
                           )}
                         </div>
                       </div>
                     ) : (
-                      <p className="text-sm text-muted-foreground italic">No supervisor assigned yet</p>
+                      <p className="text-sm text-md-on-surface-variant italic">No supervisor assigned yet</p>
                     )}
                     {sStats?.latestFeedback && (
-                      <div className="mt-4 pt-3 border-t border-border">
-                        <p className="text-xs font-semibold text-muted-foreground mb-1">Latest Mentor Feedback</p>
-                        <p className="text-xs text-foreground bg-muted/50 rounded-md p-2.5 border border-border/60">
+                      <div className="mt-5 pt-4 border-t border-md-outline-variant/50">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant mb-2">Latest Mentor Feedback</p>
+                        <p className="text-xs text-md-on-surface rounded-2xl p-3.5 bg-md-surface-container-low border-0 leading-relaxed">
                           "{sStats.latestFeedback}"
                         </p>
                       </div>
@@ -725,19 +906,21 @@ export default function Dashboard() {
                 </Card>
               </>
             ) : (
-              <Card className="col-span-full p-8 text-center border-dashed">
+              <Card className="col-span-full p-10 text-center border-0">
                 <div className="flex flex-col items-center gap-3">
-                  <AlertTriangle className="w-10 h-10 text-yellow-500" />
-                  <h3 className="text-lg font-semibold">No Project Selected</h3>
-                  <p className="text-muted-foreground">
-                    There are currently <strong>{sStats?.availableCourseTopics ?? 0}</strong> approved topics available in your course.
+                  <div className="h-14 w-14 rounded-2xl bg-md-surface-container-low flex items-center justify-center">
+                    <AlertTriangle className="w-6 h-6 text-amber-500" />
+                  </div>
+                  <h3 className="text-xl font-bold text-md-on-surface">No Project Selected</h3>
+                  <p className="text-sm text-md-on-surface-variant">
+                    There are currently <strong className="font-semibold text-md-primary">{sStats?.availableCourseTopics ?? 0}</strong> approved topics available in your course.
                   </p>
-                  <div className="flex gap-2">
+                  <div className="flex gap-3 mt-2">
                     <Link href="/student-topics">
-                      <Button>Browse Topics</Button>
+                      <Button className="rounded-full px-5">Browse Topics</Button>
                     </Link>
                     <Link href="/student-groups">
-                      <Button variant="outline">Manage Team</Button>
+                      <Button variant="outline" className="rounded-full px-5">Manage Team</Button>
                     </Link>
                   </div>
                 </div>
@@ -746,38 +929,48 @@ export default function Dashboard() {
           </div>
 
           {/* Student Bottom Widgets: Team GitHub Roster + Course Activity */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader className="pb-3 border-b border-border flex flex-row items-center justify-between space-y-0">
+          <div
+            className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-md-in"
+            style={{ animationDelay: "180ms", animationFillMode: "both" }}
+          >
+            <Card className="border-0">
+              <CardHeader className="pb-4 border-b border-md-outline-variant/50 flex flex-row items-center justify-between space-y-0 gap-2">
                 <div>
-                  <CardTitle className="text-lg font-semibold flex items-center gap-2">
-                    <Users className="w-4 h-4 text-primary" />
+                  <CardTitle className="text-base md:text-lg font-bold text-md-on-surface flex items-center gap-2.5">
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-md-surface-container-low text-md-primary">
+                      <Users className="w-4 h-4" />
+                    </span>
                     My Project Team & GitHub Roster
                   </CardTitle>
-                  <CardDescription className="text-xs mt-0.5">
-                    {team ? `${team.name}${team.projectTeamId ? ` (${team.projectTeamId})` : ""}` : "Create or accept a team invite to collaborate"}
+                  <CardDescription className="text-xs text-md-on-surface-variant mt-1">
+                    {team ? `${team.name}${team.projectTeamId ? ` · ${team.projectTeamId}` : ""}` : "Create or accept a team invite to collaborate"}
                   </CardDescription>
                 </div>
                 <Link href="/student-groups">
-                  <Button variant="outline" size="sm" className="h-7 text-xs">
+                  <Button variant="outline" size="sm" className="rounded-full h-9 px-4 text-xs font-semibold shrink-0">
                     {team ? "Open Team" : "Join Team"}
                   </Button>
                 </Link>
               </CardHeader>
-              <CardContent className="p-4">
+              <CardContent className="p-6">
                 {team && team.members.length > 0 ? (
                   <div className="space-y-3">
                     {team.members.map((member) => (
-                      <div key={member.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg border border-border/70 bg-muted/20">
+                      <div
+                        key={member.id}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 rounded-2xl bg-md-surface-container-low border-0 transition-all duration-300 ease-md hover:bg-md-primary/5 hover:shadow-sm"
+                      >
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-foreground truncate">
-                            {member.firstName} {member.lastName}
+                          <p className="text-sm font-semibold text-md-on-surface truncate flex items-center gap-2">
+                            <span>{member.firstName} {member.lastName}</span>
                             {member.id === user.id && (
-                              <span className="ml-1.5 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-primary/10 text-primary">You</span>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-md-primary text-md-on-primary">
+                                You
+                              </span>
                             )}
                           </p>
                           {member.enrollmentNumber && (
-                            <p className="text-xs font-mono text-muted-foreground">{member.enrollmentNumber}</p>
+                            <p className="font-mono text-[11px] text-md-on-surface-variant mt-0.5">{member.enrollmentNumber}</p>
                           )}
                         </div>
                         <GitHubBadge
@@ -791,7 +984,7 @@ export default function Dashboard() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground text-center py-8">
+                  <p className="text-xs font-medium text-md-on-surface-variant text-center py-8">
                     No team members yet. Visit Project Groups to create or join a team.
                   </p>
                 )}
@@ -812,49 +1005,55 @@ export default function Dashboard() {
       return (
         <>
           {/* Faculty Supervisor Header */}
-          <div className="mb-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap mb-1">
-                  <h1 className="text-2xl font-bold text-foreground">
-                    Welcome back, {user.prefix ? `${user.prefix} ` : ""}{user.firstName}!
-                  </h1>
-                  <Badge variant="outline" className="text-xs font-semibold border-primary/30 text-primary bg-primary/5">
-                    Faculty Mentor Portal
-                  </Badge>
-                </div>
-                <p className="text-muted-foreground">
-                  Monitor your mentored student teams, review GitHub repositories, and complete pending evaluations.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
+          {renderHeroHeader({
+            statusLabel: "Faculty Mentor · Live",
+            firstNameDisplay: `${user.prefix ? `${user.prefix} ` : ""}${user.firstName}`,
+            subtitle: "Monitor your mentored student teams, review GitHub repositories, and complete pending evaluations.",
+            badges: (
+              <Badge
+                variant="outline"
+                className="rounded-full border-0 bg-md-secondary-container px-3 py-1 text-xs font-semibold text-md-tertiary"
+              >
+                Faculty Mentor Portal
+              </Badge>
+            ),
+            actions: (
+              <>
                 <Link href="/supervisor-evaluations">
-                  <Button variant="outline">
-                    <Award className="w-4 h-4 mr-2" />
+                  <Button variant="outline" className="rounded-full px-5 h-10 text-sm font-semibold">
+                    <Award className="w-4 h-4 mr-2 text-md-primary" />
                     Evaluate Students
                   </Button>
                 </Link>
-                <Button onClick={() => setLocation("/topics?action=submit")}>
+                <Button
+                  className="rounded-full px-5 h-10 text-sm font-semibold"
+                  onClick={() => setLocation("/topics?action=submit")}
+                >
                   Submit New Topic
                 </Button>
-              </div>
-            </div>
-          </div>
+              </>
+            ),
+          })}
 
           {/* MCA Suggestions Notice */}
           {(sup?.mcaSuggestionsPending ?? 0) > 0 && (
-            <Card className="mb-6 border border-amber-500/50 bg-amber-500/10">
-              <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <p className="text-sm font-medium text-foreground">
-                    You have <strong>{sup?.mcaSuggestionsPending}</strong> MCA student-proposed topic suggestion(s) awaiting your endorsement.
+            <Card
+              className="mb-8 border-0 animate-md-in"
+              style={{ animationDelay: "50ms", animationFillMode: "both" }}
+            >
+              <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5">
+                  <div className="h-10 w-10 rounded-2xl bg-md-surface-container-low flex items-center justify-center shrink-0">
+                    <AlertCircle className="w-5 h-5 text-amber-500" />
+                  </div>
+                  <p className="text-sm font-medium text-md-on-surface">
+                    You have <strong className="font-bold text-md-primary">{sup?.mcaSuggestionsPending}</strong> MCA student-proposed topic suggestion(s) awaiting your endorsement.
                   </p>
                 </div>
                 <Link href="/topics">
-                  <Button size="sm" variant="outline" className="border-amber-500/40">
+                  <Button size="sm" variant="outline" className="rounded-full px-4 h-9 text-xs font-semibold text-amber-600 dark:text-amber-400">
                     Review Suggestions
-                    <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                    <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                   </Button>
                 </Link>
               </CardContent>
@@ -863,12 +1062,15 @@ export default function Dashboard() {
 
           {/* Faculty KPI Cards */}
           {isLoadingStats ? renderStatsSkeleton() : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div
+              className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-8 animate-md-in"
+              style={{ animationDelay: "80ms", animationFillMode: "both" }}
+            >
               <StatsCard
                 title="Supervised Students"
                 value={sup?.supervisedStudentCount ?? 0}
-                icon={<Users className="w-6 h-6 text-primary" />}
-                iconBgColor="bg-primary/10"
+                icon={<Users className="w-6 h-6 text-md-primary" />}
+                iconBgColor="bg-transparent"
                 borderColor="primary"
                 change={{
                   value: `${sup?.supervisedGroupCount ?? 0}`,
@@ -880,8 +1082,8 @@ export default function Dashboard() {
               <StatsCard
                 title="Topic Portfolio"
                 value={`${sup?.myTopicsPicked ?? 0}/${sup?.myTopicsTotal ?? 0}`}
-                icon={<BookOpen className="w-6 h-6 text-secondary" />}
-                iconBgColor="bg-secondary/10"
+                icon={<BookOpen className="w-6 h-6 text-md-tertiary" />}
+                iconBgColor="bg-transparent"
                 borderColor="secondary"
                 change={{
                   value: `${sup?.myTopicsAvailable ?? 0} available`,
@@ -893,8 +1095,8 @@ export default function Dashboard() {
               <StatsCard
                 title="Pending Evaluations"
                 value={sup?.pendingEvaluations ?? 0}
-                icon={<Award className="w-6 h-6 text-destructive" />}
-                iconBgColor="bg-destructive/10"
+                icon={<Award className={`w-6 h-6 ${(sup?.pendingEvaluations ?? 0) > 0 ? "text-md-error" : "text-md-tertiary"}`} />}
+                iconBgColor="bg-transparent"
                 borderColor={(sup?.pendingEvaluations ?? 0) > 0 ? "destructive" : "secondary"}
                 change={{
                   value: `${sup?.gradedProjects ?? 0} graded`,
@@ -906,8 +1108,8 @@ export default function Dashboard() {
               <StatsCard
                 title="Mentee Avg Progress"
                 value={`${sup?.averageProgress ?? 0}%`}
-                icon={<BarChart3 className="w-6 h-6 text-accent" />}
-                iconBgColor="bg-accent/10"
+                icon={<BarChart3 className="w-6 h-6 text-md-primary" />}
+                iconBgColor="bg-transparent"
                 borderColor="accent"
                 change={{
                   value: `${sup?.githubLinkedCount ?? 0}/${sup?.supervisedStudentCount ?? 0}`,
@@ -920,61 +1122,64 @@ export default function Dashboard() {
           )}
 
           {/* Faculty Main Table: Mentored Students & Evaluations */}
-          <Card className="mb-6">
-            <CardHeader className="pb-3 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <Card
+            className="mb-8 border-0 animate-md-in"
+            style={{ animationDelay: "140ms", animationFillMode: "both" }}
+          >
+            <CardHeader className="pb-4 border-b border-md-outline-variant/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <CardTitle className="text-lg font-semibold">My Mentored Students & Live Progress</CardTitle>
-                <CardDescription className="text-xs">
+                <CardTitle className="text-lg font-bold text-md-on-surface">My Mentored Students & Live Progress</CardTitle>
+                <CardDescription className="text-xs text-md-on-surface-variant mt-0.5">
                   Direct view of your supervised teams, GitHub profiles, progress percentage, and grading status.
                 </CardDescription>
               </div>
               <Link href="/supervisor-evaluations">
-                <Button size="sm" variant="outline" className="h-8 text-xs">
+                <Button size="sm" variant="outline" className="rounded-full h-9 px-4 text-xs font-semibold">
                   Open Grading Console
-                  <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                  <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                 </Button>
               </Link>
             </CardHeader>
-            <CardContent className="p-4">
+            <CardContent className="p-6">
               {isLoadingStats ? (
-                <Skeleton className="h-44 w-full" />
+                <Skeleton className="h-44 w-full rounded-2xl" />
               ) : mentored.length > 0 ? (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto rounded-2xl bg-md-surface-container-low border-0 p-2">
                   <Table>
                     <TableHeader>
-                      <TableRow>
-                        <TableHead>Student</TableHead>
-                        <TableHead>Team & Topic</TableHead>
-                        <TableHead>GitHub Profile</TableHead>
-                        <TableHead>Progress</TableHead>
-                        <TableHead>Score</TableHead>
-                        <TableHead className="text-right">Action</TableHead>
+                      <TableRow className="border-b border-md-outline-variant/50 hover:bg-transparent">
+                        <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Student</TableHead>
+                        <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Team & Topic</TableHead>
+                        <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">GitHub Profile</TableHead>
+                        <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Progress</TableHead>
+                        <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Score</TableHead>
+                        <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant text-right">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {mentored.slice(0, 8).map((s) => (
-                        <TableRow key={s.projectId} className="hover:bg-muted/40">
+                        <TableRow key={s.projectId} className="border-b border-md-outline-variant/50 hover:bg-md-primary/5 last:border-0">
                           <TableCell>
                             <div>
-                              <p className="font-medium text-foreground text-sm">{s.firstName} {s.lastName}</p>
-                              <p className="text-xs font-mono text-muted-foreground">{s.enrollmentNumber || s.email}</p>
+                              <p className="font-semibold text-md-on-surface text-sm">{s.firstName} {s.lastName}</p>
+                              <p className="font-mono text-[10px] text-md-on-surface-variant mt-0.5">{s.enrollmentNumber || s.email}</p>
                             </div>
                           </TableCell>
                           <TableCell>
                             <div className="max-w-[240px]">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {s.projectTeamId && (
-                                  <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0">
+                                  <Badge variant="outline" className="rounded-full border-0 bg-md-secondary-container px-2.5 py-0.5 text-[10px] font-semibold text-md-primary">
                                     {s.projectTeamId}
                                   </Badge>
                                 )}
                                 {s.topicCode && (
-                                  <Badge variant="secondary" className="text-[10px] font-mono px-1.5 py-0">
+                                  <Badge variant="secondary" className="rounded-full border-0 bg-md-secondary-container px-2.5 py-0.5 text-[10px] font-semibold text-md-primary">
                                     {s.topicCode}
                                   </Badge>
                                 )}
                               </div>
-                              <p className="text-xs text-muted-foreground truncate mt-0.5" title={s.topicTitle}>
+                              <p className="text-xs text-md-on-surface-variant truncate mt-1" title={s.topicTitle}>
                                 {s.topicTitle}
                               </p>
                             </div>
@@ -989,18 +1194,21 @@ export default function Dashboard() {
                             />
                           </TableCell>
                           <TableCell className="min-w-[130px]">
-                            <div className="flex items-center gap-2">
-                              <Progress value={s.progress} className="h-1.5 flex-1" />
-                              <span className="text-xs font-medium w-8 text-right">{s.progress}%</span>
+                            <div className="flex items-center gap-2.5">
+                              <Progress
+                                value={s.progress}
+                                className="h-2 flex-1 rounded-full bg-md-surface-container-low [&>div]:bg-gradient-to-r [&>div]:from-md-primary [&>div]:to-md-tertiary [&>div]:rounded-full"
+                              />
+                              <span className="text-[11px] font-bold tabular-nums text-md-on-surface w-9 text-right">{s.progress}%</span>
                             </div>
                           </TableCell>
                           <TableCell>
                             {s.score !== null ? (
-                              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20">
+                              <Badge className="rounded-full border-0 bg-md-secondary-container text-[10px] font-bold text-md-tertiary">
                                 {s.score}/100
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className="text-amber-700 dark:text-amber-300 border-amber-500/40 bg-amber-500/10">
+                              <Badge variant="outline" className="rounded-full border-0 bg-md-surface-container-low text-[10px] font-semibold text-amber-600 dark:text-amber-400">
                                 Pending
                               </Badge>
                             )}
@@ -1009,7 +1217,7 @@ export default function Dashboard() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 text-xs"
+                              className="rounded-full h-8 px-3.5 text-xs font-semibold"
                               onClick={() => setLocation("/supervisor-evaluations")}
                             >
                               {s.score !== null ? "Update" : "Evaluate"}
@@ -1021,7 +1229,7 @@ export default function Dashboard() {
                   </Table>
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground text-center py-8">
+                <p className="text-xs font-medium text-md-on-surface-variant text-center py-8">
                   No supervised students allotted yet. Approved topics picked by teams will appear here automatically.
                 </p>
               )}
@@ -1029,51 +1237,61 @@ export default function Dashboard() {
           </Card>
 
           {/* Faculty Bottom Widgets: My Topics Snapshot (Picked First) + Scoped Activity */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader className="pb-3 border-b border-border flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="text-lg font-semibold flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-primary" />
+          <div
+            className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-md-in"
+            style={{ animationDelay: "200ms", animationFillMode: "both" }}
+          >
+            <Card className="border-0">
+              <CardHeader className="pb-4 border-b border-md-outline-variant/50 flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-base md:text-lg font-bold text-md-on-surface flex items-center gap-2.5">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-md-surface-container-low text-md-primary">
+                    <FileText className="w-4 h-4" />
+                  </span>
                   My Topics Snapshot
                 </CardTitle>
                 <Link href="/projects">
-                  <Button variant="ghost" size="sm" className="h-7 text-xs">
+                  <Button variant="ghost" size="sm" className="rounded-full h-8 px-3 text-xs font-semibold text-md-primary">
                     View all
                     <ArrowRight className="w-3.5 h-3.5 ml-1" />
                   </Button>
                 </Link>
               </CardHeader>
-              <CardContent className="p-4">
+              <CardContent className="p-6">
                 {myTopics.length > 0 ? (
-                  <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                  <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
                     {myTopics.slice(0, 8).map((t) => (
-                      <div key={t.id} className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-border/70 bg-muted/20">
+                      <div
+                        key={t.id}
+                        className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-md-surface-container-low border-0 transition-all duration-300 ease-md hover:bg-md-primary/5 hover:shadow-sm"
+                      >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                          <div className="flex items-center gap-2 flex-wrap mb-0.5">
                             {t.topicCode && (
-                              <span className="font-mono text-[11px] font-bold text-primary">{t.topicCode}</span>
+                              <span className="font-mono text-[10px] font-bold text-md-primary">{t.topicCode}</span>
                             )}
                             {t.course && (
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0">{t.course}</Badge>
+                              <Badge variant="outline" className="rounded-full border-0 bg-md-secondary-container px-2 py-0 text-[10px] font-medium text-md-on-surface-variant">
+                                {t.course}
+                              </Badge>
                             )}
                           </div>
-                          <p className="text-sm font-medium text-foreground truncate">{t.title}</p>
+                          <p className="text-sm font-semibold text-md-on-surface truncate">{t.title}</p>
                           {t.groupName && (
-                            <p className="text-xs text-muted-foreground">
-                              Team: {t.groupName}{t.projectTeamId ? ` (${t.projectTeamId})` : ""}
+                            <p className="text-[11px] text-md-on-surface-variant mt-0.5">
+                              Team: {t.groupName}{t.projectTeamId ? ` · ${t.projectTeamId}` : ""}
                             </p>
                           )}
                         </div>
                         {t.isPicked ? (
-                          <Badge className="shrink-0 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30">
+                          <Badge className="shrink-0 rounded-full border-0 bg-md-secondary-container text-[10px] font-bold text-md-tertiary">
                             Picked
                           </Badge>
                         ) : t.status === "approved" ? (
-                          <Badge variant="outline" className="shrink-0 text-blue-600 dark:text-blue-400 border-blue-500/30">
+                          <Badge variant="outline" className="shrink-0 rounded-full border-0 bg-md-secondary-container text-[10px] font-bold text-md-primary">
                             Available
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="shrink-0 text-amber-700 dark:text-amber-300 border-amber-500/40 bg-amber-500/10">
+                          <Badge variant="outline" className="shrink-0 rounded-full border-0 bg-md-secondary-container text-[10px] font-bold text-amber-600 dark:text-amber-400">
                             Pending
                           </Badge>
                         )}
@@ -1081,7 +1299,7 @@ export default function Dashboard() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground text-center py-8">
+                  <p className="text-xs font-medium text-md-on-surface-variant text-center py-8">
                     You haven't submitted any topics yet.
                   </p>
                 )}
@@ -1102,72 +1320,76 @@ export default function Dashboard() {
     return (
       <>
         {/* Header */}
-        <div className="mb-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2 flex-wrap mb-1">
-                <h1 className="text-2xl font-bold text-foreground">Welcome back, {user.firstName}!</h1>
-                <Badge variant="outline" className="text-xs font-semibold border-primary/30 text-primary bg-primary/5">
-                  {isAdmin ? "University Administration" : "Project Coordination"}
+        {renderHeroHeader({
+          statusLabel: isAdmin ? "Admin Governance · Live" : "Coordinator Ops · Live",
+          firstNameDisplay: user.firstName,
+          subtitle: isAdmin
+            ? "Live university-wide visibility into student cohorts, faculty participation, GitHub compliance, and project governance."
+            : "Manage topic approvals, team-topic allocations, evaluation coverage, and cohort milestones in real time.",
+          badges: (
+            <>
+              <Badge
+                variant="outline"
+                className="rounded-full border-0 bg-md-secondary-container px-3 py-1 text-xs font-semibold text-md-tertiary"
+              >
+                {isAdmin ? "University Administration" : "Project Coordination"}
+              </Badge>
+              {courseFilter !== "all" && (
+                <Badge
+                  variant="secondary"
+                  className="rounded-full border-0 bg-md-primary text-md-on-primary px-3 py-1 text-xs font-semibold"
+                >
+                  {courseFilter} Filter Active
                 </Badge>
-                {courseFilter !== "all" && (
-                  <Badge variant="secondary" className="text-xs font-mono">
-                    {courseFilter} Filter Active
-                  </Badge>
-                )}
-              </div>
-              <p className="text-muted-foreground">
-                {isAdmin
-                  ? "Live university-wide visibility into student cohorts, faculty participation, GitHub compliance, and project governance."
-                  : "Manage topic approvals, team-topic allocations, evaluation coverage, and cohort milestones in real time."}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {isAdmin ? (
-                <>
-                  <Link href="/system-management">
-                    <Button variant="outline" size="sm">
-                      <Settings className="w-4 h-4 mr-1.5" />
-                      System Settings
-                    </Button>
-                  </Link>
-                  <Link href="/user-management">
-                    <Button size="sm">
-                      <Users className="w-4 h-4 mr-1.5" />
-                      User Directory
-                    </Button>
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <Link href="/manage-project">
-                    <Button variant="outline" size="sm">
-                      <Users className="w-4 h-4 mr-1.5" />
-                      Manage Allocations
-                    </Button>
-                  </Link>
-                  <Link href="/approve-topics">
-                    <Button size="sm">
-                      <CheckSquare className="w-4 h-4 mr-1.5" />
-                      Review Topics ({stats?.pendingTopics ?? 0})
-                    </Button>
-                  </Link>
-                </>
               )}
-            </div>
-          </div>
-        </div>
+            </>
+          ),
+          actions: isAdmin ? (
+            <>
+              <Link href="/system-management">
+                <Button variant="outline" size="sm" className="rounded-full px-4 h-10 text-xs font-semibold">
+                  <Settings className="w-3.5 h-3.5 mr-1.5" />
+                  System Settings
+                </Button>
+              </Link>
+              <Link href="/user-management">
+                <Button size="sm" className="rounded-full px-4 h-10 text-xs font-semibold">
+                  <Users className="w-3.5 h-3.5 mr-1.5" />
+                  User Directory
+                </Button>
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href="/manage-project">
+                <Button variant="outline" size="sm" className="rounded-full px-4 h-10 text-xs font-semibold">
+                  <Users className="w-3.5 h-3.5 mr-1.5" />
+                  Manage Allocations
+                </Button>
+              </Link>
+              <Link href="/approve-topics">
+                <Button size="sm" className="rounded-full px-4 h-10 text-xs font-semibold">
+                  <CheckSquare className="w-3.5 h-3.5 mr-1.5" />
+                  Review Topics ({stats?.pendingTopics ?? 0})
+                </Button>
+              </Link>
+            </>
+          ),
+        })}
 
         {renderConflictBanners()}
 
         {/* Role-Tailored Summary Cards */}
         {isLoadingStats ? renderStatsSkeleton() : isAdmin ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div
+            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-8 animate-md-in"
+            style={{ animationDelay: "90ms", animationFillMode: "both" }}
+          >
             <StatsCard
               title="Registered Students"
               value={overview?.totalStudents ?? 0}
-              icon={<GraduationCap className="w-6 h-6 text-primary" />}
-              iconBgColor="bg-primary/10"
+              icon={<GraduationCap className="w-6 h-6 text-md-primary" />}
+              iconBgColor="bg-transparent"
               borderColor="primary"
               change={{
                 value: `BCA ${overview?.bcaStudents ?? 0} • MCA ${overview?.mcaStudents ?? 0}`,
@@ -1179,8 +1401,8 @@ export default function Dashboard() {
             <StatsCard
               title="Faculty & Topic Bank"
               value={stats?.approvedTopics ?? 0}
-              icon={<BookOpen className="w-6 h-6 text-secondary" />}
-              iconBgColor="bg-secondary/10"
+              icon={<BookOpen className="w-6 h-6 text-md-tertiary" />}
+              iconBgColor="bg-transparent"
               borderColor="secondary"
               change={{
                 value: `${overview?.activeSupervisors ?? 0}/${overview?.totalSupervisors ?? 0} faculty`,
@@ -1192,8 +1414,8 @@ export default function Dashboard() {
             <StatsCard
               title="Active Projects"
               value={stats?.totalProjects ?? 0}
-              icon={<BarChart3 className="w-6 h-6 text-accent" />}
-              iconBgColor="bg-accent/10"
+              icon={<BarChart3 className="w-6 h-6 text-md-primary" />}
+              iconBgColor="bg-transparent"
               borderColor="accent"
               change={{
                 value: `${stats?.averageProgress ?? 0}% avg`,
@@ -1205,8 +1427,8 @@ export default function Dashboard() {
             <StatsCard
               title="GitHub Compliance"
               value={`${overview?.githubComplianceRate ?? 0}%`}
-              icon={<FolderGit2 className="w-6 h-6 text-primary" />}
-              iconBgColor={(overview?.githubMissingStudents ?? 0) === 0 ? "bg-emerald-500/10" : "bg-destructive/10"}
+              icon={<FolderGit2 className={`w-6 h-6 ${(overview?.githubMissingStudents ?? 0) === 0 ? "text-md-tertiary" : "text-md-error"}`} />}
+              iconBgColor="bg-transparent"
               borderColor={(overview?.githubMissingStudents ?? 0) === 0 ? "secondary" : "destructive"}
               change={{
                 value: `${overview?.githubLinkedStudents ?? 0}/${overview?.totalStudents ?? 0} linked`,
@@ -1217,12 +1439,15 @@ export default function Dashboard() {
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div
+            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-8 animate-md-in"
+            style={{ animationDelay: "90ms", animationFillMode: "both" }}
+          >
             <StatsCard
               title="Pending Approvals"
               value={pendingTotalCount}
-              icon={<Clock className="w-6 h-6 text-destructive" />}
-              iconBgColor="bg-destructive/10"
+              icon={<Clock className={`w-6 h-6 ${pendingTotalCount > 0 ? "text-md-error" : "text-md-tertiary"}`} />}
+              iconBgColor="bg-transparent"
               borderColor={pendingTotalCount > 0 ? "destructive" : "secondary"}
               change={{
                 value: `${stats?.pendingTopics ?? 0} coordinator`,
@@ -1234,8 +1459,8 @@ export default function Dashboard() {
             <StatsCard
               title="Allotted Teams"
               value={`${overview?.teamsWithTopic ?? 0}/${overview?.totalGroups ?? 0}`}
-              icon={<Users className="w-6 h-6 text-primary" />}
-              iconBgColor="bg-primary/10"
+              icon={<Users className="w-6 h-6 text-md-primary" />}
+              iconBgColor="bg-transparent"
               borderColor="primary"
               change={{
                 value: `${stats?.unassignedStudents ?? 0}`,
@@ -1247,8 +1472,8 @@ export default function Dashboard() {
             <StatsCard
               title="Evaluation Coverage"
               value={`${overview?.evaluatedProjects ?? 0}/${stats?.totalProjects ?? 0}`}
-              icon={<Award className="w-6 h-6 text-secondary" />}
-              iconBgColor="bg-secondary/10"
+              icon={<Award className="w-6 h-6 text-md-tertiary" />}
+              iconBgColor="bg-transparent"
               borderColor="secondary"
               change={{
                 value: `${overview?.pendingEvaluations ?? 0} pending`,
@@ -1260,8 +1485,8 @@ export default function Dashboard() {
             <StatsCard
               title="Cohort Progress"
               value={`${stats?.averageProgress ?? 0}%`}
-              icon={<UserCheck className="w-6 h-6 text-accent" />}
-              iconBgColor="bg-accent/10"
+              icon={<UserCheck className="w-6 h-6 text-md-primary" />}
+              iconBgColor="bg-transparent"
               borderColor="accent"
               change={{
                 value: `${overview?.teamsWithSupervisor ?? 0} teams`,
@@ -1274,89 +1499,93 @@ export default function Dashboard() {
         )}
 
         {/* Main Content Tabs */}
-        <Card className="mb-6">
+        <Card
+          className="mb-8 border-0 animate-md-in"
+          style={{ animationDelay: "150ms", animationFillMode: "both" }}
+        >
           <Tabs defaultValue="pendingApprovals">
-            <div className="border-b border-border flex flex-col sm:flex-row sm:items-center justify-between pr-4">
-              <TabsList className="mx-4 my-1.5">
+            <div className="border-b border-md-outline-variant/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4">
+              <TabsList className="w-full sm:w-auto overflow-x-auto justify-start">
                 <TabsTrigger value="pendingApprovals">Pending Topic Approvals</TabsTrigger>
                 <TabsTrigger value="cohortHealth">
                   {isAdmin ? "Cohort & GitHub Readiness" : "Cohort Allocation Health"}
                 </TabsTrigger>
                 <TabsTrigger value="projectProgress">Milestone Phases</TabsTrigger>
               </TabsList>
-              <div className="px-4 pb-2 sm:pb-0 text-xs text-muted-foreground">
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-md-on-surface-variant shrink-0 px-1">
+                <span className="h-2 w-2 rounded-full bg-md-tertiary" aria-hidden="true" />
                 Live database metrics
               </div>
             </div>
 
-            <TabsContent value="pendingApprovals" className="p-4">
+            <TabsContent value="pendingApprovals" className="p-6 mt-0">
               <div className="flex justify-between items-center mb-4">
-                <h3 className="text-lg font-semibold">Pending Topics Queue</h3>
+                <h3 className="text-lg font-bold text-md-on-surface">Pending Topics Queue</h3>
                 <Link href="/approve-topics">
-                  <Button variant="ghost" size="sm" className="text-xs h-7">
+                  <Button variant="ghost" size="sm" className="rounded-full text-xs h-9 px-3.5 font-semibold text-md-primary">
                     Open Full Queue
-                    <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                    <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                   </Button>
                 </Link>
               </div>
               {isLoadingTopics ? (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {Array(3).fill(0).map((_, i) => (
-                    <div key={i} className="flex justify-between items-center">
+                    <div key={i} className="flex justify-between items-center p-4 rounded-2xl bg-md-surface-container-low">
                       <div className="space-y-2">
-                        <Skeleton className="h-5 w-48" />
-                        <Skeleton className="h-4 w-96" />
+                        <Skeleton className="h-5 w-48 rounded-xl" />
+                        <Skeleton className="h-4 w-72 sm:w-96 rounded-xl" />
                       </div>
-                      <Skeleton className="h-10 w-24" />
+                      <Skeleton className="h-9 w-20 rounded-full" />
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto rounded-2xl bg-md-surface-container-low border-0 p-2">
                   <Table>
                     <TableHeader>
-                      <TableRow>
-                        <TableHead>Topic</TableHead>
-                        <TableHead>Course</TableHead>
-                        <TableHead>Submitted By</TableHead>
-                        <TableHead>Date</TableHead>
-                        <TableHead className="text-right">Action</TableHead>
+                      <TableRow className="border-b border-md-outline-variant/50 hover:bg-transparent">
+                        <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Topic</TableHead>
+                        <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Course</TableHead>
+                        <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Submitted By</TableHead>
+                        <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Date</TableHead>
+                        <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant text-right">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {pendingTopics.length > 0 ? (
                         pendingTopics.map((topic: PendingTopic) => (
-                          <TableRow key={topic.id} className="hover:bg-muted/50">
+                          <TableRow key={topic.id} className="border-b border-md-outline-variant/50 hover:bg-md-primary/5 last:border-0">
                             <TableCell>
                               <div>
-                                <p className="font-medium text-foreground">{topic.title}</p>
-                                <p className="text-sm text-muted-foreground">{(topic.description || "").substring(0, 60)}...</p>
+                                <p className="font-semibold text-md-on-surface">{topic.title}</p>
+                                <p className="text-xs text-md-on-surface-variant mt-0.5 line-clamp-1">{(topic.description || "").substring(0, 60)}...</p>
                               </div>
                             </TableCell>
                             <TableCell>
-                              <span className="px-2 py-1 bg-accent/10 text-accent text-xs rounded-full border border-accent/20">
+                              <span className="inline-flex px-3 py-1 text-[10px] font-semibold rounded-full bg-md-secondary-container text-md-primary">
                                 {topic.course}
                               </span>
                             </TableCell>
                             <TableCell>
-                              <div className="flex items-center space-x-2">
-                                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                                  <span className="text-primary font-medium text-sm">
+                              <div className="flex items-center space-x-2.5">
+                                <div className="w-9 h-9 rounded-full bg-md-secondary-container flex items-center justify-center shrink-0">
+                                  <span className="text-md-primary font-bold text-xs">
                                     {topic.submittedBy?.firstName?.charAt(0) || ""}
                                     {topic.submittedBy?.lastName?.charAt(0) || ""}
                                   </span>
                                 </div>
-                                <span>{topic.submittedBy?.firstName} {topic.submittedBy?.lastName}</span>
+                                <span className="text-sm font-medium text-md-on-surface">{topic.submittedBy?.firstName} {topic.submittedBy?.lastName}</span>
                               </div>
                             </TableCell>
-                            <TableCell className="text-muted-foreground">
+                            <TableCell className="text-xs tabular-nums text-md-on-surface-variant">
                               {new Date(topic.createdAt).toLocaleDateString()}
                             </TableCell>
                             <TableCell className="text-right">
                               <Button
                                 variant="default"
                                 size="sm"
-                                className="bg-secondary hover:bg-secondary/90"
+                                className="rounded-full px-4 h-9 text-xs font-semibold"
                                 onClick={() => openTopicModal(topic)}
                               >
                                 Review
@@ -1366,7 +1595,7 @@ export default function Dashboard() {
                         ))
                       ) : (
                         <TableRow>
-                          <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                          <TableCell colSpan={5} className="text-center py-8 text-xs font-medium text-md-on-surface-variant">
                             No pending topics to approve
                           </TableCell>
                         </TableRow>
@@ -1377,65 +1606,70 @@ export default function Dashboard() {
               )}
             </TabsContent>
 
-            <TabsContent value="cohortHealth" className="p-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <TabsContent value="cohortHealth" className="p-6 mt-0">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {(["BCA", "MCA"] as const).map((program) => {
                   const data = overview?.courseBreakdown?.[program];
                   const ghPct = data && data.students > 0
                     ? Math.round((data.githubLinked / data.students) * 100)
                     : 0;
                   return (
-                    <Card key={program} className="border border-border/80 shadow-none bg-muted/20">
-                      <CardHeader className="pb-2">
-                        <div className="flex items-center justify-between">
-                          <CardTitle className="text-base font-bold">{program} Program</CardTitle>
-                          <Badge variant="outline" className="font-mono text-xs">
-                            {data?.students ?? 0} Students
-                          </Badge>
+                    <div
+                      key={program}
+                      className="rounded-2xl bg-md-surface-container-low border-0 p-5 space-y-4"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-base font-bold text-md-on-surface">{program} Program</h4>
+                        <Badge
+                          variant="outline"
+                          className="rounded-full border-0 bg-md-secondary-container px-3 py-1 text-[11px] font-semibold text-md-primary"
+                        >
+                          {data?.students ?? 0} Students
+                        </Badge>
+                      </div>
+                      <div className="grid grid-cols-3 gap-3 text-center">
+                        <div className="p-3 rounded-2xl bg-md-surface-container shadow-sm border-0">
+                          <p className="text-[10px] font-medium uppercase tracking-[0.04em] text-md-on-surface-variant">Teams</p>
+                          <p className="font-medium tabular-nums text-lg text-md-on-surface mt-0.5">{data?.groups ?? 0}</p>
                         </div>
-                      </CardHeader>
-                      <CardContent className="space-y-3 text-sm">
-                        <div className="grid grid-cols-3 gap-2 text-center">
-                          <div className="p-2 rounded bg-background border border-border/60">
-                            <p className="text-xs text-muted-foreground">Teams</p>
-                            <p className="font-bold text-base">{data?.groups ?? 0}</p>
-                          </div>
-                          <div className="p-2 rounded bg-background border border-border/60">
-                            <p className="text-xs text-muted-foreground">Projects</p>
-                            <p className="font-bold text-base">{data?.projects ?? 0}</p>
-                          </div>
-                          <div className="p-2 rounded bg-background border border-border/60">
-                            <p className="text-xs text-muted-foreground">GitHub Linked</p>
-                            <p className="font-bold text-base">{ghPct}%</p>
-                          </div>
+                        <div className="p-3 rounded-2xl bg-md-surface-container shadow-sm border-0">
+                          <p className="text-[10px] font-medium uppercase tracking-[0.04em] text-md-on-surface-variant">Projects</p>
+                          <p className="font-medium tabular-nums text-lg text-md-on-surface mt-0.5">{data?.projects ?? 0}</p>
                         </div>
-                        <div className="space-y-1">
-                          <div className="flex justify-between text-xs">
-                            <span className="text-muted-foreground">Average Project Progress</span>
-                            <span className="font-semibold">{data?.avgProgress ?? 0}%</span>
-                          </div>
-                          <Progress value={data?.avgProgress ?? 0} className="h-2" />
+                        <div className="p-3 rounded-2xl bg-md-surface-container shadow-sm border-0">
+                          <p className="text-[10px] font-medium uppercase tracking-[0.04em] text-md-on-surface-variant">GitHub</p>
+                          <p className="font-medium tabular-nums text-lg text-md-tertiary mt-0.5">{ghPct}%</p>
                         </div>
-                      </CardContent>
-                    </Card>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[11px] font-medium text-md-on-surface-variant">Average Project Progress</span>
+                          <span className="text-xs font-bold tabular-nums text-md-primary">{data?.avgProgress ?? 0}%</span>
+                        </div>
+                        <Progress
+                          value={data?.avgProgress ?? 0}
+                          className="h-2.5 rounded-full bg-md-surface-container-low shadow-inner [&>div]:bg-gradient-to-r [&>div]:from-md-primary [&>div]:to-md-tertiary [&>div]:rounded-full"
+                        />
+                      </div>
+                    </div>
                   );
                 })}
               </div>
-              <div className="mt-4 flex justify-end gap-2">
+              <div className="mt-5 flex justify-end gap-3 flex-wrap">
                 <Link href="/team-management">
-                  <Button variant="outline" size="sm">Open Team Management</Button>
+                  <Button variant="outline" size="sm" className="rounded-full px-4 h-9 text-xs font-semibold">Open Team Management</Button>
                 </Link>
                 <Link href="/track-progress">
-                  <Button variant="outline" size="sm">Detailed Progress Tracker</Button>
+                  <Button variant="outline" size="sm" className="rounded-full px-4 h-9 text-xs font-semibold">Detailed Progress Tracker</Button>
                 </Link>
               </div>
             </TabsContent>
 
-            <TabsContent value="projectProgress" className="p-4">
+            <TabsContent value="projectProgress" className="p-6 mt-0">
               <Progress3D stats={stats?.projectPhases as any} />
               <div className="mt-4 text-center">
                 <Link href="/track-progress">
-                  <Button variant="link">View detailed progress</Button>
+                  <Button variant="link" className="text-md-primary font-semibold">View detailed progress</Button>
                 </Link>
               </div>
             </TabsContent>
@@ -1443,43 +1677,48 @@ export default function Dashboard() {
         </Card>
 
         {/* Bottom Two-Column Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card>
-            <CardHeader className="pb-3 border-b border-border flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-lg font-semibold">
+        <div
+          className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-md-in"
+          style={{ animationDelay: "210ms", animationFillMode: "both" }}
+        >
+          <Card className="border-0">
+            <CardHeader className="pb-4 border-b border-md-outline-variant/50 flex flex-row items-center justify-between space-y-0 gap-2">
+              <CardTitle className="text-base md:text-lg font-bold text-md-on-surface">
                 {isAdmin ? "University Operations Summary" : "Cohort Status & Department Breakdown"}
               </CardTitle>
               <Link href={isAdmin ? "/system-management" : "/track-progress"}>
-                <Button variant="ghost" size="sm" className="h-7 text-xs">
+                <Button variant="ghost" size="sm" className="rounded-full h-8 px-3 text-xs font-semibold text-md-primary shrink-0">
                   Details
                   <ArrowRight className="w-3.5 h-3.5 ml-1" />
                 </Button>
               </Link>
             </CardHeader>
-            <CardContent className="p-4 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-lg border border-border/70 bg-muted/20">
-                  <p className="text-xs text-muted-foreground">Available Open Topics</p>
-                  <p className="text-lg font-bold text-foreground mt-0.5">{overview?.availableTopics ?? 0}</p>
+            <CardContent className="p-6 space-y-5">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 rounded-2xl bg-md-surface-container-low border-0 transition-all duration-300 ease-md hover:bg-md-primary/5 hover:shadow-sm">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Available Open Topics</p>
+                  <p className="text-2xl font-medium tabular-nums text-md-on-surface mt-1">{overview?.availableTopics ?? 0}</p>
                 </div>
-                <div className="p-3 rounded-lg border border-border/70 bg-muted/20">
-                  <p className="text-xs text-muted-foreground">Teams With Mentor</p>
-                  <p className="text-lg font-bold text-foreground mt-0.5">
-                    {overview?.teamsWithSupervisor ?? 0}/{overview?.totalGroups ?? 0}
+                <div className="p-4 rounded-2xl bg-md-surface-container-low border-0 transition-all duration-300 ease-md hover:bg-md-primary/5 hover:shadow-sm">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Teams With Mentor</p>
+                  <p className="text-2xl font-medium tabular-nums text-md-on-surface mt-1">
+                    {overview?.teamsWithSupervisor ?? 0}<span className="text-sm font-medium text-md-on-surface-variant">/{overview?.totalGroups ?? 0}</span>
                   </p>
                 </div>
-                <div className="p-3 rounded-lg border border-border/70 bg-muted/20">
-                  <p className="text-xs text-muted-foreground">Evaluated Projects</p>
-                  <p className="text-lg font-bold text-foreground mt-0.5">
-                    {overview?.evaluatedProjects ?? 0} <span className="text-xs font-normal text-muted-foreground">(Avg {overview?.averageScore ?? 0}%)</span>
+                <div className="p-4 rounded-2xl bg-md-surface-container-low border-0 transition-all duration-300 ease-md hover:bg-md-primary/5 hover:shadow-sm">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">Evaluated Projects</p>
+                  <p className="text-2xl font-medium tabular-nums text-md-tertiary mt-1">
+                    {overview?.evaluatedProjects ?? 0} <span className="text-xs font-medium text-md-on-surface-variant">({overview?.averageScore ?? 0}%)</span>
                   </p>
                 </div>
-                <div className="p-3 rounded-lg border border-border/70 bg-muted/20">
-                  <p className="text-xs text-muted-foreground">GitHub Missing Students</p>
-                  <p className="text-lg font-bold text-foreground mt-0.5">{overview?.githubMissingStudents ?? 0}</p>
+                <div className="p-4 rounded-2xl bg-md-surface-container-low border-0 transition-all duration-300 ease-md hover:bg-md-primary/5 hover:shadow-sm">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-md-on-surface-variant">GitHub Missing</p>
+                  <p className={`text-2xl font-medium tabular-nums mt-1 ${(overview?.githubMissingStudents ?? 0) > 0 ? "text-md-error" : "text-md-tertiary"}`}>
+                    {overview?.githubMissingStudents ?? 0}
+                  </p>
                 </div>
               </div>
-              <Progress3D stats={stats?.projectPhases as any} />
+              {renderPhaseBarChart()}
             </CardContent>
           </Card>
 
@@ -1536,10 +1775,10 @@ export default function Dashboard() {
           </div>
 
           <div className="mb-4">
-            <label className="block text-sm font-medium mb-1">Feedback (optional)</label>
+            <label className="block text-sm font-medium text-md-on-surface mb-1.5">Feedback (optional)</label>
             <Textarea
               rows={3}
-              className="w-full text-sm"
+              className="w-full text-sm rounded-3xl border-0 ring-1 ring-inset ring-md-outline-variant/60 bg-md-surface-container-low px-5 py-3.5 text-md-on-surface shadow-sm placeholder:text-md-on-surface-variant/75 focus-visible:outline-none focus-visible:bg-md-surface-container-high focus-visible:ring-2 focus-visible:ring-md-primary"
               placeholder="Add any feedback or suggestions..."
               value={feedback}
               onChange={(e) => setFeedback(e.target.value)}
@@ -1549,6 +1788,7 @@ export default function Dashboard() {
           <div className="flex space-x-3 justify-end">
             <Button
               variant="outline"
+              className="rounded-full px-5"
               onClick={() => {
                 setIsTopicModalOpen(false);
                 setSelectedTopic(null);
@@ -1559,13 +1799,14 @@ export default function Dashboard() {
             </Button>
             <Button
               variant="destructive"
+              className="rounded-full px-5"
               onClick={() => handleTopicAction(selectedTopic.id, 'reject')}
             >
               Reject Topic
             </Button>
             <Button
               variant="default"
-              className="bg-secondary hover:bg-secondary/90"
+              className="rounded-full px-5 font-semibold"
               onClick={() => handleTopicAction(selectedTopic.id, 'approve')}
             >
               Approve Topic
@@ -1578,39 +1819,39 @@ export default function Dashboard() {
       <Dialog open={isConflictModalOpen} onOpenChange={setIsConflictModalOpen}>
         <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+            <div className="flex items-center gap-2 text-amber-500">
               <AlertTriangle className="h-5 w-5" />
               <DialogTitle>Resolve Enrolment Conflict</DialogTitle>
             </div>
-            <DialogDescription>
+            <DialogDescription className="text-md-on-surface-variant">
               Multiple students are currently assigned the same enrolment number. Update the enrolment number for the student(s) to resolve the conflict. Their username and login credentials will automatically update.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 my-2">
             {conflicts.map((conflict, idx) => (
-              <Card key={conflict.enrollmentNumber} className="border border-border shadow-none">
-                <CardHeader className="bg-muted/40 py-2.5 px-4 border-b border-border">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <div key={conflict.enrollmentNumber} className="rounded-2xl bg-md-surface-container-low border-0 overflow-hidden">
+                <div className="py-3 px-4 border-b border-md-outline-variant/50">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] font-semibold text-md-on-surface-variant uppercase tracking-wider">
                       Conflict #{idx + 1}
                     </span>
-                    <span className="font-mono text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 px-2 py-0.5 rounded">
+                    <span className="font-mono text-[10px] font-bold bg-md-secondary-container text-amber-600 dark:text-amber-400 px-2.5 py-0.5 rounded-full">
                       Enrolment: {conflict.enrollmentNumber} ({conflict.count} Students)
                     </span>
                   </div>
-                </CardHeader>
-                <CardContent className="p-3 space-y-3">
+                </div>
+                <div className="p-3.5 space-y-3">
                   {conflict.students.map((student) => (
-                    <div key={student.id} className="p-3 rounded-lg border border-border/70 bg-card/60 space-y-2.5">
+                    <div key={student.id} className="p-4 rounded-2xl bg-md-surface-container shadow-sm border-0 space-y-2.5">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm">
                         <div>
-                          <span className="font-semibold text-foreground">{student.firstName} {student.lastName}</span>
-                          <span className="text-xs text-muted-foreground ml-2">({student.course || "BCA"})</span>
-                          <p className="text-xs text-muted-foreground font-mono">{student.email}</p>
+                          <span className="font-semibold text-md-on-surface">{student.firstName} {student.lastName}</span>
+                          <span className="font-mono text-[10px] uppercase text-md-on-surface-variant ml-2">({student.course || "BCA"})</span>
+                          <p className="text-[11px] text-md-on-surface-variant font-mono">{student.email}</p>
                         </div>
                         <div className="text-right">
-                          <span className="inline-block text-xs font-medium px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                          <span className="inline-block font-mono text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-md-surface-container-low text-md-primary">
                             {student.projectTeamId ? `Team ${student.projectTeamId}` : (student.groupName || "No Team Assigned")}
                           </span>
                         </div>
@@ -1621,11 +1862,11 @@ export default function Dashboard() {
                           placeholder={`Enter new enrolment for ${student.firstName}`}
                           value={newEnrollmentInputs[student.id] ?? ""}
                           onChange={(e) => setNewEnrollmentInputs(prev => ({ ...prev, [student.id]: e.target.value }))}
-                          className="font-mono text-sm h-8"
+                          className="font-mono text-sm h-12"
                         />
                         <Button
                           size="sm"
-                          className="h-8 text-xs shrink-0"
+                          className="rounded-full h-10 px-4 text-xs shrink-0"
                           disabled={
                             (resolveConflictMutation.isPending && resolvingStudentId === student.id) ||
                             !newEnrollmentInputs[student.id]?.trim() ||
@@ -1646,13 +1887,13 @@ export default function Dashboard() {
                       </div>
                     </div>
                   ))}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             ))}
           </div>
 
           <DialogFooter className="pt-2">
-            <Button variant="outline" onClick={() => setIsConflictModalOpen(false)}>
+            <Button variant="outline" className="rounded-full" onClick={() => setIsConflictModalOpen(false)}>
               Close
             </Button>
           </DialogFooter>
@@ -1669,33 +1910,33 @@ export default function Dashboard() {
   );
 }
 
-// Helper functions for activity icons
+// Helper functions for activity icons (Material You tonal palette)
 function getActivityIcon(type: string) {
   switch (type) {
     case 'topic_submitted':
-      return <CheckSquare className="w-5 h-5 text-primary" />;
+      return <CheckSquare className="w-4 h-4 text-md-on-primary-container" />;
     case 'topic_selected':
-      return <Users className="w-5 h-5 text-secondary" />;
+      return <Users className="w-4 h-4 text-md-on-tertiary-container" />;
     case 'deadline':
-      return <Bell className="w-5 h-5 text-accent" />;
+      return <Bell className="w-4 h-4 text-md-on-secondary-container" />;
     case 'warning':
-      return <AlertCircle className="w-5 h-5 text-destructive" />;
+      return <AlertCircle className="w-4 h-4 text-md-on-error-container" />;
     default:
-      return <Bell className="w-5 h-5 text-muted-foreground" />;
+      return <Bell className="w-4 h-4 text-md-on-surface-variant" />;
   }
 }
 
 function getActivityIconBgColor(type: string) {
   switch (type) {
     case 'topic_submitted':
-      return 'bg-primary/10';
+      return 'rounded-full bg-md-primary-container shrink-0';
     case 'topic_selected':
-      return 'bg-secondary/10';
+      return 'rounded-full bg-md-tertiary-container shrink-0';
     case 'deadline':
-      return 'bg-accent/10';
+      return 'rounded-full bg-md-secondary-container shrink-0';
     case 'warning':
-      return 'bg-destructive/10';
+      return 'rounded-full bg-md-error-container shrink-0';
     default:
-      return 'bg-muted';
+      return 'rounded-full bg-md-surface-container-low shrink-0';
   }
 }

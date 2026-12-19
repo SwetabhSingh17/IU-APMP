@@ -121,33 +121,39 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-8 bg-slate-50/70 dark:bg-slate-950">
-      <div className="w-full max-w-md flex flex-col items-center my-auto">
+    <div className="relative min-h-screen flex flex-col items-center justify-center p-4 sm:p-8 bg-md-surface overflow-hidden">
+      {/* Organic MD3 blur shapes */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -top-32 right-0 translate-x-1/4 h-[28rem] w-[28rem] rounded-[100px] rounded-tr-[20px] bg-md-secondary-container/70 dark:bg-md-primary/15 blur-3xl mix-blend-multiply dark:mix-blend-normal" />
+        <div className="absolute bottom-0 -left-32 -translate-x-1/4 h-[24rem] w-[24rem] rounded-full bg-md-tertiary-container/55 dark:bg-md-tertiary/15 blur-3xl mix-blend-multiply dark:mix-blend-normal" />
+      </div>
+
+      <div className="relative z-10 w-full max-w-md flex flex-col items-center my-auto">
         {/* Department Logo above login box */}
         <div className="w-full mb-5 flex justify-center">
-          <div className="w-full rounded-xl overflow-hidden shadow-sm border border-slate-200/80 dark:border-slate-800 bg-white">
+          <div className="w-full rounded-3xl overflow-hidden shadow-sm bg-md-surface-container p-2">
             <img
               src="/Department_Logo.png"
               alt="Department of Computer Application, Integral University"
-              className="w-full h-auto block rounded-xl"
+              className="w-full h-auto block rounded-2xl"
             />
           </div>
         </div>
 
-        <Card className="w-full shadow-md border-border/80 bg-card">
+        <Card className="w-full rounded-[32px] shadow-lg bg-md-surface-container">
           <CardHeader className="space-y-2 pb-4 text-center">
             <div className="flex justify-center">
-              <span className="text-lg sm:text-xl font-bold tracking-wider text-primary bg-primary/10 border border-primary/20 px-3 py-0.5 rounded-full">
+              <span className="text-lg sm:text-xl font-medium tracking-wider text-md-on-primary-container bg-md-primary-container px-4 py-1 rounded-full">
                 IU-APMP
               </span>
             </div>
-            <h1 className="font-bold text-primary text-s sm:text-sm tracking-tight leading-snug">
+            <h1 className="font-medium text-md-primary text-sm tracking-tight leading-snug">
               Integral University Academic Project Management Portal
             </h1>
-            <p className="text-sm font-semibold text-foreground/90">
+            <p className="text-sm font-medium text-md-on-surface">
               Department of Computer Application
             </p>
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+            <p className="text-xs font-medium text-md-on-surface-variant uppercase tracking-[0.06em]">
               INTEGRAL UNIVERSITY
             </p>
           </CardHeader>
@@ -175,10 +181,10 @@ export default function AuthPage() {
                 <Form {...loginForm}>
                   <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
                     {loginMutation.error && (
-                      <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-sm text-destructive font-medium flex items-center justify-between gap-2">
+                      <div className="p-3.5 bg-md-error-container rounded-2xl text-sm text-md-on-error-container font-medium flex items-center justify-between gap-2">
                         <span>{loginMutation.error.message}</span>
                         {(loginMutation.error as any).code && (
-                          <span className="text-[10px] font-mono bg-destructive/20 px-1.5 py-0.5 rounded uppercase tracking-wider whitespace-nowrap">
+                          <span className="text-[10px] font-mono bg-md-on-error-container/15 px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap">
                             {(loginMutation.error as any).code}
                           </span>
                         )}
@@ -208,19 +214,21 @@ export default function AuthPage() {
                               <Input
                                 type={showPassword ? "text" : "password"}
                                 placeholder="Enter your password"
+                                className="pr-12"
                                 {...field}
                               />
                               <Button
                                 type="button"
                                 variant="ghost"
-                                size="sm"
-                                className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                                size="icon"
+                                aria-label={showPassword ? "Hide password" : "Show password"}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 text-md-on-surface-variant hover:text-md-primary"
                                 onClick={() => setShowPassword(!showPassword)}
                               >
                                 {showPassword ? (
-                                  <EyeOff className="h-4 w-4 text-muted-foreground" />
+                                  <EyeOff className="h-4 w-4" />
                                 ) : (
-                                  <Eye className="h-4 w-4 text-muted-foreground" />
+                                  <Eye className="h-4 w-4" />
                                 )}
                               </Button>
                             </div>
@@ -231,6 +239,7 @@ export default function AuthPage() {
                     />
                     <Button
                       type="submit"
+                      size="lg"
                       className="w-full"
                       disabled={loginMutation.isPending}
                     >
@@ -251,19 +260,19 @@ export default function AuthPage() {
                         variant: "destructive",
                       });
                     }}
-                    className="flex flex-col items-center justify-center p-6 text-center bg-background/85 backdrop-blur-sm rounded-xl border border-border/80 cursor-pointer select-none shadow-sm transition-all hover:bg-background/90 group"
+                    className="flex flex-col items-center justify-center p-6 text-center bg-md-surface-container-low rounded-3xl cursor-pointer select-none shadow-sm transition-all duration-300 ease-md hover:shadow-md group"
                     title="Click for notice details"
                   >
-                    <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400 mb-3 shadow-inner group-hover:scale-105 transition-transform">
+                    <div className="w-12 h-12 rounded-2xl bg-md-tertiary-container flex items-center justify-center text-md-on-tertiary-container mb-3 group-hover:scale-105 transition-transform duration-300 ease-md">
                       <Lock className="w-6 h-6" />
                     </div>
-                    <h3 className="font-bold text-base sm:text-lg text-foreground mb-1.5">
+                    <h3 className="font-medium text-base sm:text-lg text-md-on-surface mb-1.5">
                       Registrations Closed
                     </h3>
-                    <p className="text-xs sm:text-sm text-muted-foreground max-w-xs leading-relaxed font-medium">
+                    <p className="text-xs sm:text-sm text-md-on-surface-variant max-w-xs leading-relaxed">
                       Registrations are closed as of now, Teams have already been allotted.
                     </p>
-                    <div className="mt-4 px-3 py-1 bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 rounded-full text-[11px] font-medium flex items-center gap-1.5">
+                    <div className="mt-4 px-3.5 py-1.5 bg-md-secondary-container text-md-on-secondary-container rounded-full text-xs font-medium flex items-center gap-1.5">
                       <span>Please contact your department coordinator</span>
                     </div>
                   </div>

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import {
   AlertTriangle,
   Copy,
@@ -149,7 +150,7 @@ export function SupervisorConflictModal({
           </DialogHeader>
 
           {/* Details Overview Card */}
-          <div className="p-3.5 rounded-lg border bg-amber-500/5 border-amber-500/20 space-y-3">
+          <div className="p-3.5 rounded-2xl border bg-amber-500/5 border-amber-500/20 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-foreground text-sm">{conflict.groupName}</span>
@@ -165,7 +166,7 @@ export function SupervisorConflictModal({
               <span className="text-muted-foreground">{conflict.membersCount} accepted student(s)</span>
             </div>
 
-            <div className="p-2.5 rounded-md bg-background border border-border/60 text-xs space-y-1">
+            <div className="p-2.5 rounded-2xl bg-background border border-border/60 text-xs space-y-1">
               <div className="flex items-center gap-2">
                 <FolderGit2 className="h-4 w-4 text-primary shrink-0" />
                 <span className="font-mono font-bold text-primary">
@@ -181,7 +182,7 @@ export function SupervisorConflictModal({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
-              <div className="p-2.5 rounded-md border bg-muted/30">
+              <div className="p-3 rounded-2xl bg-md-surface-container-low border-0">
                 <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                   Topic Proposer (Old Supervisor)
                 </p>
@@ -192,7 +193,7 @@ export function SupervisorConflictModal({
                 </p>
               </div>
 
-              <div className="p-2.5 rounded-md border bg-primary/5 border-primary/20">
+              <div className="p-2.5 rounded-2xl border bg-primary/5 border-primary/20">
                 <p className="text-[11px] font-semibold text-primary uppercase tracking-wider mb-1">
                   Assigned Mentor (New Supervisor)
                 </p>
@@ -217,7 +218,7 @@ export function SupervisorConflictModal({
                 role="button"
                 tabIndex={0}
                 onClick={() => setSingleSelectedMode("copy")}
-                className={`p-3.5 rounded-lg border text-left cursor-pointer transition-all flex flex-col justify-between ${
+                className={`p-3.5 rounded-2xl border text-left cursor-pointer transition-all flex flex-col justify-between ${
                   singleSelectedMode === "copy"
                     ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary"
                     : "border-border hover:bg-muted/50 bg-card"
@@ -248,7 +249,7 @@ export function SupervisorConflictModal({
                 role="button"
                 tabIndex={0}
                 onClick={() => setSingleSelectedMode("migrate")}
-                className={`p-3.5 rounded-lg border text-left cursor-pointer transition-all flex flex-col justify-between ${
+                className={`p-3.5 rounded-2xl border text-left cursor-pointer transition-all flex flex-col justify-between ${
                   singleSelectedMode === "migrate"
                     ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary"
                     : "border-border hover:bg-muted/50 bg-card"
@@ -277,7 +278,7 @@ export function SupervisorConflictModal({
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-3 border-t">
+          <DialogFooter className="gap-2 pt-3 border-t">
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>
               Cancel
             </Button>
@@ -326,20 +327,19 @@ export function SupervisorConflictModal({
         </DialogHeader>
 
         {/* Search bar */}
-        <div className="relative my-2">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
-          <Input
-            placeholder="Search conflicts by team name, PUGID code, topic title, or supervisor..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+        <SearchBar
+          containerClassName="my-2"
+          placeholder="Search conflicts by team name, PUGID code, topic title, or supervisor..."
+          aria-label="Search supervisor conflicts"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onClear={() => setSearchQuery("")}
+        />
 
         {/* Conflicts List */}
         <div className="space-y-4 max-h-[58vh] overflow-y-auto pr-1">
           {filteredConflicts.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground border rounded-lg bg-muted/10">
+            <div className="py-12 text-center text-muted-foreground border rounded-2xl bg-muted/10">
               <CheckCircle2 className="w-10 h-10 mx-auto mb-2 text-emerald-500 opacity-80" />
               <p className="text-base font-semibold text-foreground">No Supervisor Conflicts Found</p>
               <p className="text-xs mt-1">
@@ -375,7 +375,7 @@ export function SupervisorConflictModal({
 
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 py-3 text-xs">
                     {/* Project Information */}
-                    <div className="md:col-span-5 space-y-1.5 p-2.5 rounded-lg bg-muted/20 border border-border/50">
+                    <div className="md:col-span-5 space-y-1.5 p-2.5 rounded-2xl bg-muted/20 border border-border/50">
                       <div className="flex items-center gap-1.5 text-primary">
                         <FolderGit2 className="h-4 w-4 shrink-0" />
                         <span className="font-mono font-bold">{c.topicCode || `TOPIC-${c.topicId}`}</span>
@@ -392,7 +392,7 @@ export function SupervisorConflictModal({
 
                     {/* Supervisors comparison */}
                     <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div className="p-2.5 rounded-lg border bg-muted/10">
+                      <div className="p-3 rounded-2xl bg-md-surface-container-low border-0">
                         <p className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider mb-0.5">
                           Old Supervisor (Proposer)
                         </p>
@@ -402,7 +402,7 @@ export function SupervisorConflictModal({
                         </p>
                       </div>
 
-                      <div className="p-2.5 rounded-lg border bg-primary/5 border-primary/20">
+                      <div className="p-2.5 rounded-2xl border bg-primary/5 border-primary/20">
                         <p className="text-[10px] font-semibold uppercase text-primary tracking-wider mb-0.5">
                           New Supervisor (Allotted)
                         </p>

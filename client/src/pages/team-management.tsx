@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import { Badge } from "@/components/ui/badge";
 import { GitHubBadge } from "@/components/github-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -421,7 +422,7 @@ export default function TeamManagement() {
         {/* Header Section */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-foreground flex items-center gap-2">
+            <h1 className="text-3xl font-medium tracking-[-0.01em] text-foreground flex items-center gap-2">
               <Users className="h-8 w-8 text-primary" />
               Team Management
             </h1>
@@ -436,9 +437,9 @@ export default function TeamManagement() {
 
         {/* Supervisor Conflicts Alert Banner */}
         {supervisorConflicts.length > 0 && (
-          <div className="p-4 rounded-xl border-2 border-amber-500/40 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
+          <div className="p-4 rounded-3xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
             <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5">
+              <div className="p-2 rounded-2xl bg-amber-500/20 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
@@ -468,7 +469,7 @@ export default function TeamManagement() {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
+              <div className="p-2.5 rounded-2xl bg-primary/10 text-primary">
                 <Users className="h-5 w-5" />
               </div>
               <div>
@@ -480,7 +481,7 @@ export default function TeamManagement() {
 
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+              <div className="p-2.5 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
                 <GraduationCap className="h-5 w-5" />
               </div>
               <div>
@@ -492,7 +493,7 @@ export default function TeamManagement() {
 
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
+              <div className="p-2.5 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
                 <Layers className="h-5 w-5" />
               </div>
               <div>
@@ -504,7 +505,7 @@ export default function TeamManagement() {
 
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-green-500/10 text-green-600 dark:text-green-400">
+              <div className="p-2.5 rounded-2xl bg-green-500/10 text-green-600 dark:text-green-400">
                 <CheckCircle2 className="h-5 w-5" />
               </div>
               <div>
@@ -516,7 +517,7 @@ export default function TeamManagement() {
 
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
                 <Clock className="h-5 w-5" />
               </div>
               <div>
@@ -528,7 +529,7 @@ export default function TeamManagement() {
 
           <Card className="border-border">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+              <div className="p-2.5 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
                 <UserCheck className="h-5 w-5" />
               </div>
               <div>
@@ -541,15 +542,14 @@ export default function TeamManagement() {
 
         {/* Search and Filter Row */}
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div className="relative flex-1 max-w-lg">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              placeholder="Search team name, project team ID, member, enrollment, supervisor..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+          <SearchBar
+            containerClassName="flex-1 max-w-lg"
+            placeholder="Search team name, project team ID, member, enrollment, supervisor..."
+            aria-label="Search teams"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery("")}
+          />
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-auto">
             <TabsList>
@@ -652,7 +652,7 @@ export default function TeamManagement() {
                               {group.members?.map((member: ITeamMember) => (
                                 <div
                                   key={member.id}
-                                  className="flex items-center justify-between p-1.5 rounded-md bg-muted/60 text-xs group/member"
+                                  className="flex items-center justify-between p-1.5 rounded-2xl bg-muted/60 text-xs group/member"
                                 >
                                   <div className="min-w-0 pr-1 flex items-center gap-1.5 flex-wrap">
                                     <div className="w-5 h-5 rounded-full bg-primary/15 text-primary flex items-center justify-center text-[10px] font-semibold shrink-0">
@@ -740,7 +740,7 @@ export default function TeamManagement() {
 
                             {/* Supervisor Allotment Conflict Indicator */}
                             {group.isSupervisorConflict && (
-                              <div className="p-2 rounded-md border border-amber-500/40 bg-amber-500/10 text-xs space-y-1.5">
+                              <div className="p-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-xs space-y-1.5">
                                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                                   <span>Conflict Detected</span>
@@ -809,7 +809,7 @@ export default function TeamManagement() {
                         {/* Project Topic */}
                         <TableCell className="align-top">
                           {group.project ? (
-                            <div className="p-2 rounded-lg border bg-blue-50/50 dark:bg-blue-950/20 border-blue-200/60 dark:border-blue-900/40 space-y-1">
+                            <div className="p-2 rounded-2xl border bg-blue-50/50 dark:bg-blue-950/20 border-blue-200/60 dark:border-blue-900/40 space-y-1">
                               <div className="flex items-center gap-1.5">
                                 <FolderGit2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                                 <span className="font-mono text-xs font-semibold text-blue-700 dark:text-blue-300">
@@ -824,7 +824,7 @@ export default function TeamManagement() {
                               </p>
                             </div>
                           ) : (
-                            <div className="p-2.5 rounded-lg border border-dashed bg-muted/20 text-xs text-muted-foreground">
+                            <div className="p-2.5 rounded-2xl border border-dashed bg-muted/20 text-xs text-muted-foreground">
                               <span className="italic">No topic selected yet</span>
                             </div>
                           )}
@@ -986,7 +986,7 @@ export default function TeamManagement() {
                   Tentative Supervisor
                 </h4>
                 {viewGroup?.supervisor ? (
-                  <div className="flex items-center gap-3 p-3 rounded-lg border bg-muted/30">
+                  <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-md-surface-container-low border-0">
                     <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold">
                       {viewGroup.supervisor.firstName[0]}{viewGroup.supervisor.lastName[0]}
                     </div>
@@ -1001,7 +1001,7 @@ export default function TeamManagement() {
                     </div>
                   </div>
                 ) : (
-                  <div className="p-3 rounded-lg border border-dashed text-xs text-muted-foreground">
+                  <div className="p-3 rounded-2xl border border-dashed text-xs text-muted-foreground">
                     No supervisor assigned yet. A supervisor is assigned automatically upon project topic selection.
                   </div>
                 )}
@@ -1029,7 +1029,7 @@ export default function TeamManagement() {
 
                 <div className="grid sm:grid-cols-2 gap-2">
                   {viewGroup?.members?.map((m: ITeamMember) => (
-                    <div key={m.id} className="p-3 rounded-lg border bg-card flex items-start justify-between gap-2">
+                    <div key={m.id} className="p-3.5 rounded-2xl bg-md-surface-container-low border-0 flex items-start justify-between gap-2">
                       <div className="flex items-start gap-2.5">
                         <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
                           {m.firstName[0]}{m.lastName[0]}
@@ -1064,7 +1064,7 @@ export default function TeamManagement() {
                   Project Topic
                 </h4>
                 {viewGroup?.project ? (
-                  <div className="p-3 rounded-lg border bg-blue-50/50 dark:bg-blue-950/20 border-blue-200/60 dark:border-blue-900/40">
+                  <div className="p-3 rounded-2xl border bg-blue-50/50 dark:bg-blue-950/20 border-blue-200/60 dark:border-blue-900/40">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-mono text-xs font-bold text-blue-700 dark:text-blue-300">
                         {viewGroup.project.topicCode || `PRJ-${viewGroup.project.id}`}
@@ -1078,7 +1078,7 @@ export default function TeamManagement() {
                     </p>
                   </div>
                 ) : (
-                  <div className="p-3 rounded-lg border border-dashed text-xs text-muted-foreground">
+                  <div className="p-3 rounded-2xl border border-dashed text-xs text-muted-foreground">
                     No topic selected by this team yet.
                   </div>
                 )}
@@ -1104,20 +1104,19 @@ export default function TeamManagement() {
             </DialogHeader>
 
             <div className="space-y-4 py-2">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                <Input
-                  placeholder="Filter supervisor by name or department..."
-                  value={supervisorSearchQuery}
-                  onChange={(e) => setSupervisorSearchQuery(e.target.value)}
-                  className="pl-9"
-                />
-              </div>
+              <SearchBar
+                size="sm"
+                placeholder="Filter supervisor by name or department..."
+                aria-label="Filter supervisors"
+                value={supervisorSearchQuery}
+                onChange={(e) => setSupervisorSearchQuery(e.target.value)}
+                onClear={() => setSupervisorSearchQuery("")}
+              />
 
-              <div className="max-h-60 overflow-y-auto space-y-1.5 border rounded-lg p-2">
+              <div className="max-h-60 overflow-y-auto space-y-1.5 border rounded-2xl p-2">
                 {/* Option to unassign supervisor */}
                 <div
-                  className={`p-2.5 rounded-md cursor-pointer flex items-center justify-between text-sm transition-colors ${selectedSupervisorId === "none"
+                  className={`p-2.5 rounded-2xl cursor-pointer flex items-center justify-between text-sm transition-colors ${selectedSupervisorId === "none"
                     ? "bg-primary/10 border border-primary text-primary font-medium"
                     : "hover:bg-muted"
                     }`}
@@ -1135,7 +1134,7 @@ export default function TeamManagement() {
                   return (
                     <div
                       key={s.id}
-                      className={`p-2.5 rounded-md cursor-pointer flex items-center justify-between text-sm transition-colors ${isSelected
+                      className={`p-2.5 rounded-2xl cursor-pointer flex items-center justify-between text-sm transition-colors ${isSelected
                         ? "bg-primary/10 border border-primary text-primary font-medium"
                         : "hover:bg-muted"
                         }`}
@@ -1192,7 +1191,7 @@ export default function TeamManagement() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="text-sm space-y-2 py-3 bg-muted/40 rounded-lg p-3 border">
+            <div className="text-sm space-y-2 py-3 bg-muted/40 rounded-2xl p-3 border">
               <p className="text-muted-foreground">
                 • The student's account will <strong>NOT</strong> be deleted.
               </p>
@@ -1237,7 +1236,7 @@ export default function TeamManagement() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="text-sm space-y-2.5 py-3 bg-muted/40 rounded-lg p-3 border">
+            <div className="text-sm space-y-2.5 py-3 bg-muted/40 rounded-2xl p-3 border">
               <p className="text-foreground font-semibold">Data Protection Guarantee:</p>
               <p className="text-muted-foreground">
                 • <strong>Student accounts will NOT be deleted</strong>. All {deleteConfirmGroup?.members?.length || 0} student user accounts will remain completely active and preserved in the portal database.
@@ -1252,7 +1251,7 @@ export default function TeamManagement() {
               )}
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
+            <DialogFooter className="gap-2">
               <Button variant="outline" onClick={() => setDeleteConfirmGroup(null)} disabled={deleteTeamMutation.isPending}>
                 Cancel
               </Button>

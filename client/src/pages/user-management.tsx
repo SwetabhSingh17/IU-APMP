@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/search-bar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Search, UserPlus, UserCog, Edit, Trash2, Eye, EyeOff, FileSpreadsheet, UserCheck, RotateCcw, KeyRound, AlertTriangle, AlertCircle, Users } from "lucide-react";
@@ -37,7 +38,7 @@ function getRoleBadgeClasses(role: string): string {
     case UserRole.STUDENT:
       return "bg-green-100 text-green-800";
     default:
-      return "bg-gray-100 text-gray-800";
+      return "bg-md-secondary-container text-md-on-secondary-container";
   }
 }
 
@@ -426,7 +427,7 @@ export default function UserManagement() {
   return (
     <MainLayout>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground mb-1">User Management</h1>
+        <h1 className="text-2xl font-medium tracking-[-0.01em] text-foreground mb-1">User Management</h1>
         <p className="text-muted-foreground">Manage users and their roles in the system</p>
       </div>
 
@@ -455,7 +456,7 @@ export default function UserManagement() {
               variant="outline"
               type="button"
               onClick={() => setIsSupervisorBulkOnboardOpen(true)}
-              className="gap-1.5 border border-purple-300 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/30 hover:bg-purple-100 text-purple-700 dark:text-purple-300 font-semibold text-xs sm:text-sm shadow-sm"
+              className="gap-1.5 bg-md-secondary-container text-md-on-secondary-container border-0 hover:bg-md-secondary-container/85 font-semibold text-xs sm:text-sm shadow-sm"
             >
               <UserCheck className="h-4 w-4" />
               <span>Bulk Upload Supervisor</span>
@@ -475,21 +476,19 @@ export default function UserManagement() {
         </CardHeader>
         <CardContent>
           <div className="mb-6">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input
-                placeholder="Search users by name, email, or username..."
-                className="pl-10"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
+            <SearchBar
+              placeholder="Search users by name, email, or username..."
+              aria-label="Search users"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onClear={() => setSearchQuery("")}
+            />
           </div>
 
           {conflicts.length > 0 && (
-            <div className="mb-6 p-4 rounded-xl border-2 border-amber-500/50 bg-amber-500/10 dark:bg-amber-950/20 backdrop-blur flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+            <div className="mb-6 p-4 rounded-3xl border border-amber-500/35 bg-amber-500/10 dark:bg-amber-950/20 backdrop-blur flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
               <div className="flex items-start gap-3 text-amber-950 dark:text-amber-200">
-                <div className="p-2 rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
+                <div className="p-2 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
                   <AlertTriangle className="h-5 w-5" />
                 </div>
                 <div>
@@ -779,7 +778,7 @@ export default function UserManagement() {
                                 </div>
                               </TableCell>
                               <TableCell>
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
                                   {user.designation || "Supervisor"}
                                 </span>
                               </TableCell>
@@ -834,7 +833,7 @@ export default function UserManagement() {
 
                 <TabsContent value="students">
                   {showOnlyConflicts && (
-                    <div className="mb-3 flex items-center justify-between p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs">
+                    <div className="mb-3 flex items-center justify-between p-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-xs">
                       <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-medium">
                         <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                         <span>Showing only conflicted students ({studentsList.length}). These students share identical enrolment numbers with others.</span>
@@ -987,7 +986,7 @@ export default function UserManagement() {
                 {conflicts.length > 0 && (
                   <TabsContent value="conflicts">
                     <div className="space-y-4">
-                      <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0" />
                           <div>
@@ -1538,7 +1537,7 @@ export default function UserManagement() {
 
               <div className="border-t pt-4 mt-4">
                 {(selectedUser?.role === UserRole.STUDENT || selectedUser?.role === UserRole.SUPERVISOR) && (
-                  <div className="flex items-center justify-between p-3 bg-amber-500/10 border border-amber-500/20 rounded-md mb-4">
+                  <div className="flex items-center justify-between p-3 bg-amber-500/10 border border-amber-500/20 rounded-2xl mb-4">
                     <div className="text-xs">
                       <p className="font-semibold text-foreground flex items-center gap-1.5">
                         <KeyRound className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
@@ -1637,7 +1636,7 @@ export default function UserManagement() {
               </div>
             </div>
           )}
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="gap-2">
             <Button
               variant="outline"
               onClick={() => setIsConfirmDeleteOpen(false)}
@@ -1668,7 +1667,7 @@ export default function UserManagement() {
               <strong className="text-foreground">{resetPasswordUser?.firstName} {resetPasswordUser?.lastName}</strong> ({resetPasswordUser?.role})?
             </DialogDescription>
           </DialogHeader>
-          <div className="py-2 text-xs sm:text-sm text-muted-foreground bg-amber-500/10 border border-amber-500/20 p-3.5 rounded-md text-left space-y-1.5">
+          <div className="py-2 text-xs sm:text-sm text-muted-foreground bg-amber-500/10 border border-amber-500/20 p-3.5 rounded-2xl text-left space-y-1.5">
             <p>
               • The password will be restored to their default:{" "}
               <strong className="text-foreground font-mono">
@@ -1679,7 +1678,7 @@ export default function UserManagement() {
             </p>
             <p>• The user will be intercepted on their next login and prompted to set a new password.</p>
           </div>
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="gap-2">
             <Button
               type="button"
               variant="outline"
@@ -1728,7 +1727,7 @@ export default function UserManagement() {
                 </CardHeader>
                 <CardContent className="p-3 space-y-3">
                   {conflict.students.map((student) => (
-                    <div key={student.id} className="p-3 rounded-lg border border-border/70 bg-card/60 space-y-2.5">
+                    <div key={student.id} className="p-3 rounded-2xl border border-border/70 bg-card/60 space-y-2.5">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm">
                         <div>
                           <span className="font-semibold text-foreground">{student.firstName} {student.lastName}</span>

@@ -199,7 +199,7 @@ export function TopicBulkOnboardingModal({ isOpen, onClose }: ITopicBulkOnboardi
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-purple-500/10 text-purple-600 dark:bg-purple-500/20 dark:text-purple-400">
+            <div className="p-2 rounded-2xl bg-purple-500/10 text-purple-600 dark:bg-purple-500/20 dark:text-purple-400">
               <BookOpen className="h-5 w-5" />
             </div>
             <div>
@@ -235,7 +235,7 @@ export function TopicBulkOnboardingModal({ isOpen, onClose }: ITopicBulkOnboardi
             </div>
 
             {/* Course Program Selector */}
-            <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/30">
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-md-surface-container-low border-0">
               <div className="space-y-0.5">
                 <label className="text-sm font-medium text-foreground">Target Degree Program</label>
                 <p className="text-xs text-muted-foreground">Select the student cohort for these project suggestions</p>
@@ -305,7 +305,7 @@ export function TopicBulkOnboardingModal({ isOpen, onClose }: ITopicBulkOnboardi
             </div>
 
             {/* Template Download Bar */}
-            <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/20">
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-md-surface-container-low border-0">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="h-4 w-4 text-muted-foreground" />
                 <span className="text-xs text-muted-foreground">Need the exact Excel format?</span>
@@ -355,7 +355,7 @@ export function TopicBulkOnboardingModal({ isOpen, onClose }: ITopicBulkOnboardi
 
             {/* Generated ID Range Badge */}
             {uploadResult.generatedIdRange && (
-              <div className="flex items-center justify-between p-3 rounded-lg border border-purple-200 dark:border-purple-800/40 bg-purple-50/30 dark:bg-purple-950/10">
+              <div className="flex items-center justify-between p-3 rounded-2xl border border-purple-200 dark:border-purple-800/40 bg-purple-50/30 dark:bg-purple-950/10">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-purple-600 dark:text-purple-400" />
                   <span className="text-xs font-medium text-foreground">Generated Sequential Unique ID Range:</span>
@@ -387,7 +387,7 @@ export function TopicBulkOnboardingModal({ isOpen, onClose }: ITopicBulkOnboardi
 
               {/* SUCCESS RECORDS VIEW */}
               <TabsContent value="success" className="space-y-3 mt-3">
-                <div className="max-h-72 overflow-y-auto rounded-lg border">
+                <div className="max-h-72 overflow-y-auto rounded-2xl border">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -438,7 +438,7 @@ export function TopicBulkOnboardingModal({ isOpen, onClose }: ITopicBulkOnboardi
                       <span>The following faculty records could not be verified in the PostgreSQL database and were skipped:</span>
                     </div>
 
-                    <div className="max-h-72 overflow-y-auto rounded-lg border bg-background">
+                    <div className="max-h-72 overflow-y-auto rounded-2xl border bg-background">
                       <Table>
                         <TableHeader>
                           <TableRow>

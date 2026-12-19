@@ -1,7 +1,8 @@
 # Version History
 
 ## 📋 Table of Contents
-- [Version 2.4.1 (Current)](#version-241-current)
+- [Version 2.4.2 (Current)](#version-242-current)
+- [Version 2.4.1](#version-241)
 - [Version 2.4.0](#version-240)
 - [Version 2.3.3](#version-233)
 - [Version 2.3.2](#version-232)
@@ -39,7 +40,25 @@
 
 ---
 
-## Version 2.4.1 (Current)
+## Version 2.4.2 (Current)
+### Material You (Material Design 3) UI Overhaul (2026-12-19)
+1. **Material You (MD3) Design Tokens, Typography & Dark Mode** —
+   - Replaced `DM Sans` / `Plus Jakarta Sans` with **Roboto** (`400`, `500`, `700`) in `client/index.html` and `tailwind.config.ts`.
+   - Configured MD3 seed (`#6750A4`) light (`#FFFBFE`, `#1C1B1F`, `#F3EDF7`, `#E7E0EC`, `#E8DEF8`, `#7D5260`, `#79747E`) and derived dark (`#141218`, `#E6E0E9`, `#D0BCFF`, `#4A4458`, `#EFB8C8`, `#211F26`, `#1D1B20`) RGB CSS variables in `client/src/index.css` wired to both `md-*` utilities (supporting opacity state layers like `bg-md-primary/90`) and semantic shadcn HSL tokens.
+   - Added `ease-md` (`cubic-bezier(0.2, 0, 0, 1)`), `.md-card`, `.md-aura-wash`, `.md-pill-badge`, `prefers-reduced-motion` overrides, and tonal compatibility fallbacks.
+2. **Pill-Shaped Controls, Reusable `<SearchBar />` & Core UI Primitives** —
+   - Added reusable `client/src/components/ui/search-bar.tsx` (pill-shaped, vertically centered search icon, clear button, focus ring, `default`/`sm` sizes) and migrated all 19 search inputs across 12 pages/modals (plus `command.tsx`).
+   - Updated `button.tsx` (pill variants, opacity state layers, `active:scale-95`, square-rounded `fab` variant), `input.tsx` (consistent `h-12 rounded-full` tonal pill inputs), `textarea.tsx` (`rounded-3xl`), `select.tsx`, `tabs.tsx`, `badge.tsx`, `card.tsx`, `dialog.tsx`, `modal.tsx` (removed duplicate close button), `alert.tsx`, `alert-dialog.tsx`, `dropdown-menu.tsx`, `popover.tsx`, `progress.tsx`, `skeleton.tsx`, `switch.tsx`, `table.tsx` (removed heavy inset hover glow), `toast.tsx`, `tooltip.tsx`, `checkbox.tsx`, `sheet.tsx`, `avatar.tsx`, and `separator.tsx`.
+3. **Layout Shell, Dashboard, System Management, Settings & App-Wide Normalization** —
+   - Restyled `main-layout.tsx` (organic `blur-3xl` background shapes), `header.tsx` (`backdrop-blur-md` with `border-b`), `sidebar.tsx` (pill nav items with MD3 active indicator), `context-pill.tsx`, `theme-toggle.tsx`, `notification-dropdown.tsx`, `github-badge.tsx`, `activity-item.tsx`, `progress-3d.tsx`, `topic-card.tsx`, `project-table.tsx`, `auth-page.tsx`, and `not-found.tsx`.
+   - Overhauled `dashboard.tsx` and `stats-card.tsx` with an organic `rounded-[28px] md:rounded-[48px]` hero container, radial aura wash, `group-hover` glow reveals, and `shadow-inner` Phase Velocity Matrix.
+   - Rebuilt `system-management.tsx` into a balanced 2×2 equal-height card grid with `48×48` tonal icon containers, aligned `CardFooter` pill buttons with loading spinners, `ring-1 ring-md-error/30` reset card accent, styled file picker, and clean `DialogFooter` spacing.
+   - Overhauled `settings.tsx` with a tonal header badge, scrollable icon `TabsList`, uniform card headers, grouped institutional read-only fields, password visibility toggles, tonal notification rows, and responsive appearance selector pills.
+   - Normalized 20 pages and shared modals: fixed `DialogFooter` `sm:gap-0` gap collapses, standardized page `<h1>` headings to Medium (`500`) weight, replaced raw `bg-gray-*`/`bg-slate-*`/`bg-purple-100` classes with MD3 tonal tokens, upgraded inner panels to `rounded-2xl`/`rounded-3xl`, and converted square icon links to pill buttons.
+
+---
+
+## Version 2.4.1
 ### Security Hardening Patch (2026-12-19)
 1. **Authentication, Registration Gate & Session Security** —
    - **Server-Side Registration Gate & Mass-Assignment Fix** (`server/auth.ts`, `client/src/pages/auth-page.tsx`): Gated `POST /api/register` behind `ALLOW_SELF_REGISTRATION === "true"` (returns `403` otherwise), validated bodies with a strict Zod allowlist, forced `role: UserRole.STUDENT`, and removed registration form inputs when disabled.

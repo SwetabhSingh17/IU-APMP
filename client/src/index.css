@@ -1,82 +1,152 @@
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@200;900&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --background: 222.2 40% 98%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 23.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 222.2 14% 92%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 222.2 14% 92%;
-    --muted-foreground: 222.2 14% 40%;
-    --accent: 222.2 14% 92%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 40%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 222.2 14% 85%;
-    --input: 222.2 14% 85%;
-    --ring: 221.2 83.2% 23.3%;
-    --radius: 0.5rem;
+  :root,
+  html.light {
+    color-scheme: light;
 
-    --sidebar-background: 222.2 40% 96%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 90%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 75%;
-    --sidebar-ring: 217.2 91.2% 45.8%;
+    /* Material You (MD3) Seed #6750A4 — Light Mode RGB Channels */
+    --md-surface-rgb: 255 251 254;                /* #FFFBFE */
+    --md-on-surface-rgb: 28 27 31;                /* #1C1B1F */
+    --md-on-surface-variant-rgb: 73 69 79;        /* #49454F */
+    --md-primary-rgb: 103 80 164;                 /* #6750A4 */
+    --md-on-primary-rgb: 255 255 255;             /* #FFFFFF */
+    --md-primary-container-rgb: 234 221 255;      /* #EADDFF */
+    --md-on-primary-container-rgb: 33 0 93;       /* #21005D */
+    --md-secondary-container-rgb: 232 222 248;    /* #E8DEF8 */
+    --md-on-secondary-container-rgb: 29 25 43;    /* #1D192B */
+    --md-tertiary-rgb: 125 82 96;                 /* #7D5260 */
+    --md-on-tertiary-rgb: 255 255 255;            /* #FFFFFF */
+    --md-tertiary-container-rgb: 255 216 228;     /* #FFD8E4 */
+    --md-on-tertiary-container-rgb: 49 17 29;     /* #31111D */
+    --md-surface-container-rgb: 243 237 247;      /* #F3EDF7 */
+    --md-surface-container-low-rgb: 231 224 236;  /* #E7E0EC */
+    --md-surface-container-high-rgb: 236 230 240; /* #ECE6F0 */
+    --md-surface-container-highest-rgb: 230 224 233; /* #E6E0E9 */
+    --md-outline-rgb: 121 116 126;                /* #79747E */
+    --md-outline-variant-rgb: 202 196 208;        /* #CAC4D0 */
+    --md-error-rgb: 179 38 30;                    /* #B3261E */
+    --md-on-error-rgb: 255 255 255;               /* #FFFFFF */
+    --md-error-container-rgb: 249 222 220;        /* #F9DEDC */
+    --md-on-error-container-rgb: 65 14 11;        /* #410E0B */
 
-    --chart-1: 12 76% 41%;
-    --chart-2: 173 58% 30%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 46%;
-    --chart-5: 27 87% 50%;
+    --color-md-primary: #6750A4;
+    --color-md-secondary: #E8DEF8;
+    --color-md-tertiary: #7D5260;
+
+    /* Semantic HSL tokens wired to MD3 Light palette */
+    --background: 315 100% 99%;
+    --foreground: 255 7% 11%;
+    --card: 276 38% 95%;
+    --card-foreground: 255 7% 11%;
+    --popover: 276 38% 95%;
+    --popover-foreground: 255 7% 11%;
+    --primary: 256 34% 48%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 263 64% 92%;
+    --secondary-foreground: 253 26% 13%;
+    --muted: 275 26% 90%;
+    --muted-foreground: 264 7% 29%;
+    --accent: 263 64% 92%;
+    --accent-foreground: 253 26% 13%;
+    --destructive: 3 71% 41%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 270 11% 79%;
+    --input: 275 26% 90%;
+    --ring: 256 34% 48%;
+    --radius: 1.5rem;
+
+    --sidebar-background: 276 38% 95%;
+    --sidebar-foreground: 255 7% 11%;
+    --sidebar-primary: 256 34% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 263 64% 92%;
+    --sidebar-accent-foreground: 253 26% 13%;
+    --sidebar-border: 270 11% 79%;
+    --sidebar-ring: 256 34% 48%;
+
+    --chart-1: 256 34% 48%;
+    --chart-2: 340 21% 41%;
+    --chart-3: 263 64% 72%;
+    --chart-4: 264 7% 29%;
+    --chart-5: 270 4% 47%;
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 217.2 91.2% 65%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 75.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 50.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 25%;
-    --input: 217.2 32.6% 25%;
-    --ring: 212.7 26.8% 83.9%;
+    color-scheme: dark;
 
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    /* Material You (MD3) Seed #6750A4 — Dark Mode RGB Channels */
+    --md-surface-rgb: 20 18 24;                   /* #141218 */
+    --md-on-surface-rgb: 230 224 233;             /* #E6E0E9 */
+    --md-on-surface-variant-rgb: 202 196 208;     /* #CAC4D0 */
+    --md-primary-rgb: 208 188 255;                /* #D0BCFF */
+    --md-on-primary-rgb: 56 30 114;               /* #381E72 */
+    --md-primary-container-rgb: 79 55 139;        /* #4F378B */
+    --md-on-primary-container-rgb: 234 221 255;   /* #EADDFF */
+    --md-secondary-container-rgb: 74 68 88;       /* #4A4458 */
+    --md-on-secondary-container-rgb: 232 222 248; /* #E8DEF8 */
+    --md-tertiary-rgb: 239 184 200;               /* #EFB8C8 */
+    --md-on-tertiary-rgb: 73 37 50;               /* #492532 */
+    --md-tertiary-container-rgb: 99 59 72;        /* #633B48 */
+    --md-on-tertiary-container-rgb: 255 216 228;  /* #FFD8E4 */
+    --md-surface-container-rgb: 33 31 38;         /* #211F26 */
+    --md-surface-container-low-rgb: 29 27 32;     /* #1D1B20 */
+    --md-surface-container-high-rgb: 43 41 48;    /* #2B2930 */
+    --md-surface-container-highest-rgb: 54 52 59; /* #36343B */
+    --md-outline-rgb: 147 143 153;                /* #938F99 */
+    --md-outline-variant-rgb: 73 69 79;           /* #49454F */
+    --md-error-rgb: 242 184 181;                  /* #F2B8B5 */
+    --md-on-error-rgb: 96 20 16;                  /* #601410 */
+    --md-error-container-rgb: 140 29 24;          /* #8C1D18 */
+    --md-on-error-container-rgb: 249 222 220;     /* #F9DEDC */
 
-    --chart-1: 220 70% 60%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
+    --color-md-primary: #D0BCFF;
+    --color-md-secondary: #4A4458;
+    --color-md-tertiary: #EFB8C8;
+
+    /* Semantic HSL tokens wired to MD3 Dark palette */
+    --background: 260 14% 8%;
+    --foreground: 280 18% 90%;
+    --card: 257 10% 14%;
+    --card-foreground: 280 18% 90%;
+    --popover: 257 8% 17%;
+    --popover-foreground: 280 18% 90%;
+    --primary: 258 100% 87%;
+    --primary-foreground: 259 58% 28%;
+    --secondary: 258 13% 31%;
+    --secondary-foreground: 263 64% 92%;
+    --muted: 264 8% 12%;
+    --muted-foreground: 270 11% 79%;
+    --accent: 258 13% 31%;
+    --accent-foreground: 263 64% 92%;
+    --destructive: 3 70% 83%;
+    --destructive-foreground: 3 71% 22%;
+    --border: 264 7% 29%;
+    --input: 264 8% 12%;
+    --ring: 258 100% 87%;
+    --radius: 1.5rem;
+
+    --sidebar-background: 257 10% 14%;
+    --sidebar-foreground: 280 18% 90%;
+    --sidebar-primary: 258 100% 87%;
+    --sidebar-primary-foreground: 259 58% 28%;
+    --sidebar-accent: 258 13% 31%;
+    --sidebar-accent-foreground: 263 64% 92%;
+    --sidebar-border: 264 7% 29%;
+    --sidebar-ring: 258 100% 87%;
+
+    --chart-1: 258 100% 87%;
+    --chart-2: 343 64% 83%;
+    --chart-3: 257 43% 58%;
+    --chart-4: 270 11% 79%;
+    --chart-5: 264 5% 58%;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Roboto', system-ui, sans-serif;
   }
 
   * {
@@ -84,43 +154,40 @@
   }
 
   body {
-    @apply font-sans antialiased bg-background text-foreground transition-colors duration-300;
+    @apply font-sans antialiased bg-md-surface text-md-on-surface;
+    line-height: 1.5;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
   }
 
   .mesh-bg {
-    background-color: hsl(var(--background));
-    background-image: 
-      radial-gradient(at 40% 20%, hsla(250, 100%, 70%, 0.4) 0px, transparent 50%),
-      radial-gradient(at 80% 0%, hsla(320, 100%, 70%, 0.4) 0px, transparent 50%),
-      radial-gradient(at 0% 50%, hsla(190, 100%, 70%, 0.4) 0px, transparent 50%),
-      radial-gradient(at 80% 50%, hsla(40, 100%, 70%, 0.3) 0px, transparent 50%),
-      radial-gradient(at 0% 100%, hsla(10, 100%, 70%, 0.3) 0px, transparent 50%),
-      radial-gradient(at 80% 100%, hsla(250, 100%, 70%, 0.4) 0px, transparent 50%),
-      radial-gradient(at 0% 0%, hsla(190, 100%, 70%, 0.3) 0px, transparent 50%);
-    background-size: 200% 200%;
-    animation: mesh-movement 15s ease infinite alternate;
+    background-color: rgb(var(--md-surface-rgb));
+    background-image:
+      radial-gradient(circle at top right, rgb(var(--md-secondary-container-rgb) / 0.45) 0%, transparent 45%),
+      radial-gradient(circle at bottom left, rgb(var(--md-tertiary-container-rgb) / 0.3) 0%, transparent 40%);
   }
 
-  .dark .mesh-bg {
-    background-image: 
-      radial-gradient(at 40% 20%, hsla(217, 91%, 65%, 0.15) 0px, transparent 50%),
-      radial-gradient(at 80% 0%, hsla(160, 60%, 45%, 0.15) 0px, transparent 50%),
-      radial-gradient(at 0% 50%, hsla(30, 80%, 55%, 0.1) 0px, transparent 50%),
-      radial-gradient(at 80% 50%, hsla(280, 65%, 60%, 0.15) 0px, transparent 50%),
-      radial-gradient(at 0% 100%, hsla(340, 75%, 55%, 0.1) 0px, transparent 50%),
-      radial-gradient(at 80% 100%, hsla(217, 91%, 65%, 0.15) 0px, transparent 50%),
-      radial-gradient(at 0% 0%, hsla(160, 60%, 45%, 0.1) 0px, transparent 50%);
-  }
-
-  @keyframes mesh-movement {
-    0% {
-      background-position: 0% 50%;
+  @keyframes float {
+    0%, 100% {
+      transform: translateY(0);
     }
     50% {
-      background-position: 100% 50%;
+      transform: translateY(-10px);
     }
-    100% {
-      background-position: 0% 50%;
+  }
+
+  @keyframes status-pulse {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.55;
+      transform: scale(0.92);
     }
   }
 
@@ -135,6 +202,149 @@
   }
 
   .progress-ring-circle {
-    animation: ring-draw 1s ease-out forwards;
+    animation: ring-draw 1s cubic-bezier(0.2, 0, 0, 1) forwards;
+  }
+
+  @keyframes md-enter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0) scale(0.99);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+}
+
+@layer components {
+  /* Material You Tonal Surface Helpers */
+  .md-card {
+    @apply bg-md-surface-container text-md-on-surface rounded-3xl border-0 shadow-sm transition-all duration-300 ease-md;
+  }
+
+  .md-card-interactive {
+    @apply md-card hover:shadow-md hover:scale-[1.02];
+  }
+
+  .md-glass {
+    @apply bg-white/10 dark:bg-white/5 backdrop-blur-sm border border-white/15;
+  }
+
+  .md-aura-wash {
+    background-image:
+      radial-gradient(circle at top right, rgb(var(--md-secondary-container-rgb) / 0.55) 0%, transparent 48%),
+      radial-gradient(circle at bottom left, rgb(var(--md-primary-rgb) / 0.12) 0%, transparent 45%);
+  }
+
+  .md-pill-badge {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-md-secondary-container text-md-on-secondary-container px-3 py-1 text-xs font-medium tracking-[0.01em];
+  }
+
+  .md-state-layer {
+    @apply transition-all duration-300 ease-md active:scale-95;
+  }
+
+  /* Compatibility mappings so unmigrated pages inherit MD3 tonal surfaces */
+  .neu-extruded,
+  .neu-extruded-sm,
+  .neu-card,
+  .glass-surface,
+  .glass-float {
+    background-color: rgb(var(--md-surface-container-rgb));
+    color: rgb(var(--md-on-surface-rgb));
+    border: 0;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.08);
+    transition: all 300ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .neu-extruded-hover {
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.1), 0 2px 4px rgb(0 0 0 / 0.06);
+  }
+
+  .neu-inset,
+  .neu-inset-sm,
+  .neu-inset-deep {
+    background-color: rgb(var(--md-surface-container-low-rgb));
+    border: 0;
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.05);
+  }
+
+  .glass-pill {
+    border-radius: 9999px;
+    background-color: rgb(var(--md-secondary-container-rgb));
+    color: rgb(var(--md-on-secondary-container-rgb));
+    border: 0;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  }
+
+  .obsidian-grid,
+  .obsidian-noise,
+  .glow-sphere-lime,
+  .glow-sphere-emerald {
+    pointer-events: none;
+    background: none;
+    opacity: 0;
+  }
+
+  .font-display {
+    font-family: 'Roboto', system-ui, sans-serif;
+  }
+
+  .neu-float,
+  .float-anim {
+    animation: float 3s ease-in-out infinite;
+  }
+
+  .lime-accent-card {
+    background-color: rgb(var(--md-primary-rgb));
+    color: rgb(var(--md-on-primary-rgb));
+    border: 0;
+    box-shadow: 0 4px 14px rgb(var(--md-primary-rgb) / 0.25);
+  }
+
+  .status-tag {
+    font-family: 'Roboto', system-ui, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: rgb(var(--md-tertiary-rgb));
+    box-shadow: 0 0 8px rgb(var(--md-tertiary-rgb) / 0.45);
+    animation: status-pulse 2s ease-in-out infinite;
+  }
+
+  .glass-sheen::before,
+  .glass-edge::after {
+    content: none;
+  }
+
+  .animate-glass-in,
+  .animate-md-in {
+    animation: md-enter 0.35s cubic-bezier(0.2, 0, 0, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .animate-glass-in,
+  .animate-md-in {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

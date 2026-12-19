@@ -320,7 +320,7 @@ export function SupervisorBulkOnboardingModal({ isOpen, onClose }: ISupervisorBu
           </div>
 
           {/* Account Provisioning Rules Notice */}
-          <div className="rounded-lg bg-muted/40 border p-3 flex items-start gap-2.5 text-xs text-muted-foreground">
+          <div className="rounded-2xl bg-muted/40 border p-3 flex items-start gap-2.5 text-xs text-muted-foreground">
             <Info className="w-4 h-4 text-purple-500 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
               <span className="font-medium text-foreground">Account Provisioning & Security:</span>
@@ -455,17 +455,17 @@ export function SupervisorBulkOnboardingModal({ isOpen, onClose }: ISupervisorBu
               </div>
 
               <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                <div className="p-2 rounded-lg bg-background/80 border">
+                <div className="p-2 rounded-2xl bg-background/80 border">
                   <p className="text-xs text-muted-foreground">Processed</p>
                   <p className="text-lg font-bold text-foreground">{uploadResult.totalSupervisorsProcessed}</p>
                 </div>
-                <div className="p-2 rounded-lg bg-background/80 border">
+                <div className="p-2 rounded-2xl bg-background/80 border">
                   <p className="text-xs text-muted-foreground">New Accounts</p>
                   <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
                     +{uploadResult.totalSupervisorsCreated}
                   </p>
                 </div>
-                <div className="p-2 rounded-lg bg-background/80 border">
+                <div className="p-2 rounded-2xl bg-background/80 border">
                   <p className="text-xs text-muted-foreground">Updated</p>
                   <p className="text-lg font-bold text-purple-600 dark:text-purple-400">
                     {uploadResult.totalSupervisorsUpdated}
@@ -479,7 +479,7 @@ export function SupervisorBulkOnboardingModal({ isOpen, onClose }: ISupervisorBu
                   <p className="text-xs font-semibold text-muted-foreground mb-1.5">
                     Onboarded Faculty Directory ({uploadResult.supervisors.length} records):
                   </p>
-                  <div className="max-h-40 overflow-y-auto rounded-lg border bg-background/90 divide-y text-xs">
+                  <div className="max-h-40 overflow-y-auto rounded-2xl border bg-background/90 divide-y text-xs">
                     {uploadResult.supervisors.map((s, idx) => (
                       <div key={idx} className="p-2 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 truncate">

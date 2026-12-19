@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -16,7 +16,25 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useTheme } from "@/components/theme-provider";
-import { Moon, Sun, Monitor, Github, ExternalLink, GitBranch, Mail } from "lucide-react";
+import {
+  Moon,
+  Sun,
+  Monitor,
+  Github,
+  ExternalLink,
+  GitBranch,
+  Mail,
+  Settings as SettingsIcon,
+  User as UserIcon,
+  Lock,
+  Bell,
+  Palette,
+  Save,
+  Loader2,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import { extractGithubUsername, githubProfileSchema, type GithubProfileFormValues } from "@shared/schema";
 import { GitHubBadge } from "@/components/github-badge";
 
@@ -44,6 +62,9 @@ export default function Settings() {
   const { user } = useAuth();
   const { toast } = useToast();
   const { theme, setTheme } = useTheme();
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [notificationSettings, setNotificationSettings] = useState({
     emailNotifications: true,
     projectUpdates: true,
@@ -147,7 +168,7 @@ export default function Settings() {
         description: error.message,
         variant: "destructive",
       });
-    }
+    },
   });
 
   const updatePasswordMutation = useMutation({
@@ -168,7 +189,7 @@ export default function Settings() {
         description: error.message,
         variant: "destructive",
       });
-    }
+    },
   });
 
   const updateGithubMutation = useMutation({
@@ -185,10 +206,11 @@ export default function Settings() {
       queryClient.invalidateQueries({
         predicate: (query) => {
           const key = query.queryKey[0];
-          return typeof key === "string" && (
-            key.startsWith("/api/students") ||
-            key.startsWith("/api/student-groups") ||
-            key.startsWith("/api/projects")
+          return (
+            typeof key === "string" &&
+            (key.startsWith("/api/students") ||
+              key.startsWith("/api/student-groups") ||
+              key.startsWith("/api/projects"))
           );
         },
       });
@@ -199,7 +221,7 @@ export default function Settings() {
         description: error.message,
         variant: "destructive",
       });
-    }
+    },
   });
 
   const updateNotificationsMutation = useMutation({
@@ -220,7 +242,7 @@ export default function Settings() {
         description: error.message,
         variant: "destructive",
       });
-    }
+    },
   });
 
   const onProfileSubmit = (data: ProfileFormValues) => {
@@ -241,7 +263,7 @@ export default function Settings() {
   };
 
   const handleNotificationChange = (key: keyof typeof notificationSettings) => {
-    setNotificationSettings(prev => {
+    setNotificationSettings((prev) => {
       const updated = { ...prev, [key]: !prev[key] };
       updateNotificationsMutation.mutate(updated);
       return updated;
@@ -251,8 +273,8 @@ export default function Settings() {
   if (!user) {
     return (
       <MainLayout>
-        <div className="flex items-center justify-center h-full">
-          <Card className="w-full max-w-md">
+        <div className="flex items-center justify-center h-full py-12">
+          <Card className="w-full max-w-md rounded-[28px]">
             <CardHeader>
               <CardTitle>Not Authenticated</CardTitle>
               <CardDescription>
@@ -260,7 +282,7 @@ export default function Settings() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-center text-muted-foreground">
+              <p className="text-center text-sm text-md-on-surface-variant">
                 Please log in to view your settings.
               </p>
             </CardContent>
@@ -272,61 +294,92 @@ export default function Settings() {
 
   return (
     <MainLayout>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground mb-1">Settings</h1>
-        <p className="text-muted-foreground">Manage your account settings and preferences</p>
+      {/* Page Header */}
+      <div className="mb-8 flex items-start gap-4">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-md-primary-container text-md-on-primary-container shadow-sm">
+          <SettingsIcon className="h-6 w-6" />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-3xl font-medium tracking-[-0.01em] text-md-on-surface">
+            Settings
+          </h1>
+          <p className="mt-1 text-sm md:text-base text-md-on-surface-variant leading-relaxed">
+            Manage your account settings, linked GitHub profile, security, and preferences.
+          </p>
+        </div>
       </div>
 
       <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList>
-          <TabsTrigger value="profile">Profile</TabsTrigger>
-          <TabsTrigger value="github" className="gap-1.5">
-            <Github className="w-3.5 h-3.5" />
-            GitHub Profile
-          </TabsTrigger>
-          <TabsTrigger value="password">Password</TabsTrigger>
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
-          <TabsTrigger value="appearance">Appearance</TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="w-max min-w-full sm:min-w-0">
+            <TabsTrigger value="profile" className="gap-2">
+              <UserIcon className="h-4 w-4 shrink-0" />
+              Profile
+            </TabsTrigger>
+            <TabsTrigger value="github" className="gap-2">
+              <Github className="h-4 w-4 shrink-0" />
+              GitHub Profile
+            </TabsTrigger>
+            <TabsTrigger value="password" className="gap-2">
+              <Lock className="h-4 w-4 shrink-0" />
+              Password
+            </TabsTrigger>
+            <TabsTrigger value="notifications" className="gap-2">
+              <Bell className="h-4 w-4 shrink-0" />
+              Notifications
+            </TabsTrigger>
+            <TabsTrigger value="appearance" className="gap-2">
+              <Palette className="h-4 w-4 shrink-0" />
+              Appearance
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
-        <TabsContent value="profile">
+        {/* Profile Tab */}
+        <TabsContent value="profile" className="mt-0">
           <Card>
-            <CardHeader>
-              <CardTitle>Profile Information</CardTitle>
-              <CardDescription>
-                Update your personal information and email address
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {/* User Identity & Designation Banner */}
-              <div className="flex items-center gap-4 p-4 mb-6 rounded-xl border bg-muted/30">
-                <div className="w-14 h-14 rounded-full bg-purple-500/10 text-purple-600 dark:bg-purple-500/20 dark:text-purple-400 flex items-center justify-center font-bold text-xl border border-purple-200 dark:border-purple-800 shrink-0">
-                  {user.firstName ? user.firstName.charAt(0) : "U"}{user.lastName ? user.lastName.charAt(0) : ""}
+            <CardHeader className="pb-4">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-md-primary-container text-md-on-primary-container">
+                  <UserIcon className="h-6 w-6" />
                 </div>
-                <div className="space-y-1">
-                  <h3 className="text-lg font-bold text-foreground leading-none">
-                    {(user as any).prefix ? `${(user as any).prefix} ` : ""}{user.firstName} {user.lastName}
+                <div className="min-w-0 space-y-1">
+                  <CardTitle className="text-xl font-medium">Profile Information</CardTitle>
+                  <CardDescription>
+                    Update your personal information and official contact details
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* User Identity & Designation Banner */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-5 rounded-3xl bg-md-surface-container-low">
+                <div className="w-14 h-14 rounded-full bg-md-primary-container text-md-on-primary-container flex items-center justify-center font-medium text-lg shrink-0">
+                  {user.firstName ? user.firstName.charAt(0) : "U"}
+                  {user.lastName ? user.lastName.charAt(0) : ""}
+                </div>
+                <div className="min-w-0 space-y-2">
+                  <h3 className="text-lg font-medium text-md-on-surface leading-tight truncate">
+                    {(user as any).prefix ? `${(user as any).prefix} ` : ""}
+                    {user.firstName} {user.lastName}
                   </h3>
-                  {/* Visually displaying designation directly below user's name */}
-                  <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
                     {(user as any).designation ? (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
-                        {(user as any).designation}
-                      </span>
+                      <Badge>{(user as any).designation}</Badge>
                     ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-muted text-muted-foreground capitalize">
+                      <Badge variant="secondary" className="capitalize">
                         {user.role}
-                      </span>
+                      </Badge>
                     )}
 
                     {(user as any).empId && (
-                      <span className="text-xs text-muted-foreground font-mono bg-background px-2 py-0.5 rounded border">
+                      <span className="inline-flex items-center rounded-full bg-md-surface-container px-3 py-0.5 font-mono text-xs font-medium text-md-on-surface-variant">
                         Emp. ID: {(user as any).empId}
                       </span>
                     )}
 
                     {(user as any).department && (
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-md-on-surface-variant">
                         • {(user as any).department}
                       </span>
                     )}
@@ -343,128 +396,145 @@ export default function Settings() {
 
               <Form {...profileForm}>
                 <form onSubmit={profileForm.handleSubmit(onProfileSubmit)} className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div className="md:col-span-1 space-y-2">
-                      <FormField
-                        control={profileForm.control}
-                        name="prefix"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Prefix</FormLabel>
-                            <FormControl>
-                              <Input placeholder="e.g. Dr. / Mr. / Ms." {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                    <div className="md:col-span-1 space-y-2">
-                      <FormField
-                        control={profileForm.control}
-                        name="firstName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>First Name</FormLabel>
-                            <FormControl>
-                              <Input {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                    <div className="md:col-span-2 space-y-2">
-                      <FormField
-                        control={profileForm.control}
-                        name="lastName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Last Name</FormLabel>
-                            <FormControl>
-                              <Input {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <FormField
-                        control={profileForm.control}
-                        name="email"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Official Email</FormLabel>
-                            <FormControl>
-                              <Input type="email" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <FormField
-                        control={profileForm.control}
-                        name="mobile"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Mobile Number</FormLabel>
-                            <FormControl>
-                              <Input placeholder="e.g. 9984171083" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Designation field: Disabled for supervisors, managed by admins */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <Label>Academic Designation</Label>
-                      <span className="text-[11px] text-muted-foreground">Managed by Administrators</span>
-                    </div>
-                    <Input
-                      value={(user as any).designation || (user.role === "supervisor" ? "Supervisor" : user.role)}
-                      disabled
-                      className="bg-muted/50 cursor-not-allowed text-foreground"
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
+                    <FormField
+                      control={profileForm.control}
+                      name="prefix"
+                      render={({ field }) => (
+                        <FormItem className="md:col-span-1">
+                          <FormLabel>Prefix</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. Dr. / Mr. / Ms." {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
                     />
-                    <p className="text-xs text-muted-foreground">
-                      Your designation is officially assigned by the department and can only be modified by administrators.
-                    </p>
+                    <FormField
+                      control={profileForm.control}
+                      name="firstName"
+                      render={({ field }) => (
+                        <FormItem className="md:col-span-1">
+                          <FormLabel>First Name</FormLabel>
+                          <FormControl>
+                            <Input {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={profileForm.control}
+                      name="lastName"
+                      render={({ field }) => (
+                        <FormItem className="md:col-span-2">
+                          <FormLabel>Last Name</FormLabel>
+                          <FormControl>
+                            <Input {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                   </div>
 
-                  {(user as any).department && (
-                    <div className="space-y-2">
-                      <Label>Department</Label>
-                      <Input value={(user as any).department} disabled className="bg-muted/50 cursor-not-allowed text-foreground" />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <FormField
+                      control={profileForm.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Official Email</FormLabel>
+                          <FormControl>
+                            <Input type="email" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={profileForm.control}
+                      name="mobile"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Mobile Number</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. 9984171083" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
+                  <div className="rounded-3xl bg-md-surface-container-low p-5 space-y-5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <h4 className="text-sm font-medium text-md-on-surface">
+                        Institutional &amp; Account Details
+                      </h4>
+                      <span className="text-xs text-md-on-surface-variant">
+                        Managed by Administrators
+                      </span>
                     </div>
-                  )}
 
-                  <div className="space-y-2">
-                    <Label>Username</Label>
-                    <Input value={user.username} disabled className="bg-muted/50 cursor-not-allowed font-mono" />
-                    <p className="text-xs text-muted-foreground">
-                      Your username cannot be changed.
-                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div className="space-y-2">
+                        <Label>Academic Designation</Label>
+                        <Input
+                          value={(user as any).designation || (user.role === "supervisor" ? "Supervisor" : user.role)}
+                          disabled
+                          className="bg-md-surface-container ring-md-outline-variant/50 text-md-on-surface-variant capitalize"
+                        />
+                        <p className="text-xs text-md-on-surface-variant">
+                          Officially assigned by the department.
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Username</Label>
+                        <Input
+                          value={user.username}
+                          disabled
+                          className="bg-md-surface-container ring-md-outline-variant/50 text-md-on-surface-variant font-mono"
+                        />
+                        <p className="text-xs text-md-on-surface-variant">
+                          Your username cannot be changed.
+                        </p>
+                      </div>
+
+                      {(user as any).department && (
+                        <div className="space-y-2">
+                          <Label>Department</Label>
+                          <Input
+                            value={(user as any).department}
+                            disabled
+                            className="bg-md-surface-container ring-md-outline-variant/50 text-md-on-surface-variant"
+                          />
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        <Label>System Role</Label>
+                        <Input
+                          value={user.role}
+                          disabled
+                          className="bg-md-surface-container ring-md-outline-variant/50 text-md-on-surface-variant capitalize"
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label>System Role</Label>
-                    <Input value={user.role} disabled className="bg-muted/50 cursor-not-allowed capitalize" />
-                  </div>
-
-                  <div className="flex justify-end">
+                  <div className="flex justify-end pt-2">
                     <Button
                       type="submit"
+                      className="h-11 gap-2 min-w-[160px]"
                       disabled={updateProfileMutation.isPending}
                     >
+                      {updateProfileMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4 shrink-0" />
+                      )}
                       {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
                     </Button>
                   </div>
@@ -474,16 +544,17 @@ export default function Settings() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="github">
+        {/* GitHub Tab */}
+        <TabsContent value="github" className="mt-0">
           <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-4 flex-wrap">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-lg bg-zinc-900 dark:bg-zinc-800 text-white flex items-center justify-center border border-border">
-                    <Github className="w-5 h-5" />
+            <CardHeader className="pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-md-secondary-container text-md-on-secondary-container">
+                    <Github className="h-6 w-6" />
                   </div>
-                  <div>
-                    <CardTitle>GitHub Account Information</CardTitle>
+                  <div className="min-w-0 space-y-1">
+                    <CardTitle className="text-xl font-medium">GitHub Account Information</CardTitle>
                     <CardDescription>
                       Manage your departmental GitHub profile and project repository link
                     </CardDescription>
@@ -501,7 +572,7 @@ export default function Settings() {
             <CardContent>
               <Form {...githubForm}>
                 <form onSubmit={githubForm.handleSubmit(onGithubSubmit)} className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <FormField
                       control={githubForm.control}
                       name="githubUsername"
@@ -539,7 +610,7 @@ export default function Settings() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>GitHub Profile URL</FormLabel>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2.5">
                             <FormControl>
                               <Input
                                 placeholder="https://github.com/username"
@@ -553,10 +624,11 @@ export default function Settings() {
                                 href={field.value}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center justify-center h-9 w-9 rounded-md border border-border bg-muted/40 hover:bg-muted shrink-0"
+                                aria-label="Open GitHub profile"
+                                className="inline-flex items-center justify-center h-12 w-12 rounded-full bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:scale-95 transition-all duration-200 ease-md shrink-0"
                                 title="Open GitHub profile"
                               >
-                                <ExternalLink className="w-4 h-4" />
+                                <ExternalLink className="h-4 w-4" />
                               </a>
                             )}
                           </div>
@@ -569,15 +641,16 @@ export default function Settings() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <FormField
                       control={githubForm.control}
                       name="githubRepoUrl"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center gap-1.5">
-                            <GitBranch className="w-3.5 h-3.5 text-muted-foreground" />
-                            Project Repository URL <span className="text-xs text-muted-foreground font-normal">(Optional)</span>
+                          <FormLabel className="inline-flex items-center gap-1.5">
+                            <GitBranch className="h-3.5 w-3.5 text-md-on-surface-variant shrink-0" />
+                            Project Repository URL{" "}
+                            <span className="text-xs text-md-on-surface-variant font-normal">(Optional)</span>
                           </FormLabel>
                           <FormControl>
                             <Input
@@ -600,9 +673,10 @@ export default function Settings() {
                       name="githubEmail"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center gap-1.5">
-                            <Mail className="w-3.5 h-3.5 text-muted-foreground" />
-                            Git Commit Email <span className="text-xs text-muted-foreground font-normal">(Optional)</span>
+                          <FormLabel className="inline-flex items-center gap-1.5">
+                            <Mail className="h-3.5 w-3.5 text-md-on-surface-variant shrink-0" />
+                            Git Commit Email{" "}
+                            <span className="text-xs text-md-on-surface-variant font-normal">(Optional)</span>
                           </FormLabel>
                           <FormControl>
                             <Input
@@ -621,9 +695,17 @@ export default function Settings() {
                     />
                   </div>
 
-                  <div className="flex justify-end">
-                    <Button type="submit" disabled={updateGithubMutation.isPending} className="gap-2">
-                      <Github className="w-4 h-4" />
+                  <div className="flex justify-end pt-2">
+                    <Button
+                      type="submit"
+                      disabled={updateGithubMutation.isPending}
+                      className="h-11 gap-2 min-w-[180px]"
+                    >
+                      {updateGithubMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                      ) : (
+                        <Github className="h-4 w-4 shrink-0" />
+                      )}
                       {updateGithubMutation.isPending ? "Saving..." : "Save GitHub Profile"}
                     </Button>
                   </div>
@@ -633,34 +715,57 @@ export default function Settings() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="password">
+        {/* Password Tab */}
+        <TabsContent value="password" className="mt-0">
           <Card>
-            <CardHeader>
-              <CardTitle>Change Password</CardTitle>
-              <CardDescription>
-                Update your password to keep your account secure
-              </CardDescription>
+            <CardHeader className="pb-4">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-md-tertiary-container text-md-on-tertiary-container">
+                  <Lock className="h-6 w-6" />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <CardTitle className="text-xl font-medium">Change Password</CardTitle>
+                  <CardDescription>
+                    Update your password to keep your account secure
+                  </CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               <Form {...passwordForm}>
                 <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-6">
-                  <div className="space-y-2">
-                    <FormField
-                      control={passwordForm.control}
-                      name="currentPassword"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Current Password</FormLabel>
-                          <FormControl>
-                            <Input type="password" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
+                  <FormField
+                    control={passwordForm.control}
+                    name="currentPassword"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Current Password</FormLabel>
+                        <FormControl>
+                          <div className="relative">
+                            <Input
+                              type={showCurrentPassword ? "text" : "password"}
+                              placeholder="Enter your current password"
+                              className="pr-12"
+                              {...field}
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={showCurrentPassword ? "Hide current password" : "Show current password"}
+                              onClick={() => setShowCurrentPassword((v) => !v)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 text-md-on-surface-variant hover:text-md-primary"
+                            >
+                              {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </Button>
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                  <div className="space-y-2">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <FormField
                       control={passwordForm.control}
                       name="newPassword"
@@ -668,7 +773,24 @@ export default function Settings() {
                         <FormItem>
                           <FormLabel>New Password</FormLabel>
                           <FormControl>
-                            <Input type="password" {...field} />
+                            <div className="relative">
+                              <Input
+                                type={showNewPassword ? "text" : "password"}
+                                placeholder="Enter new password"
+                                className="pr-12"
+                                {...field}
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                                onClick={() => setShowNewPassword((v) => !v)}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 text-md-on-surface-variant hover:text-md-primary"
+                              >
+                                {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                              </Button>
+                            </div>
                           </FormControl>
                           <FormDescription>
                             Password must be at least 6 characters long.
@@ -677,9 +799,7 @@ export default function Settings() {
                         </FormItem>
                       )}
                     />
-                  </div>
 
-                  <div className="space-y-2">
                     <FormField
                       control={passwordForm.control}
                       name="confirmPassword"
@@ -687,7 +807,24 @@ export default function Settings() {
                         <FormItem>
                           <FormLabel>Confirm New Password</FormLabel>
                           <FormControl>
-                            <Input type="password" {...field} />
+                            <div className="relative">
+                              <Input
+                                type={showConfirmPassword ? "text" : "password"}
+                                placeholder="Re-enter new password"
+                                className="pr-12"
+                                {...field}
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                                onClick={() => setShowConfirmPassword((v) => !v)}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 text-md-on-surface-variant hover:text-md-primary"
+                              >
+                                {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                              </Button>
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -695,11 +832,17 @@ export default function Settings() {
                     />
                   </div>
 
-                  <div className="flex justify-end">
+                  <div className="flex justify-end pt-2">
                     <Button
                       type="submit"
+                      className="h-11 gap-2 min-w-[170px]"
                       disabled={updatePasswordMutation.isPending}
                     >
+                      {updatePasswordMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                      ) : (
+                        <Lock className="h-4 w-4 shrink-0" />
+                      )}
                       {updatePasswordMutation.isPending ? "Updating..." : "Update Password"}
                     </Button>
                   </div>
@@ -709,132 +852,133 @@ export default function Settings() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="notifications">
+        {/* Notifications Tab */}
+        <TabsContent value="notifications" className="mt-0">
           <Card>
-            <CardHeader>
-              <CardTitle>Notification Preferences</CardTitle>
-              <CardDescription>
-                Manage how you receive notifications and updates
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="email-notifications">Email Notifications</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Receive email notifications for important updates
-                    </p>
-                  </div>
-                  <Switch
-                    id="email-notifications"
-                    checked={notificationSettings.emailNotifications}
-                    onCheckedChange={() => handleNotificationChange('emailNotifications')}
-                  />
+            <CardHeader className="pb-4">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-md-secondary-container text-md-on-secondary-container">
+                  <Bell className="h-6 w-6" />
                 </div>
-
-                <Separator />
-
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="project-updates">Project Updates</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Notifications about changes to projects you're involved with
-                    </p>
-                  </div>
-                  <Switch
-                    id="project-updates"
-                    checked={notificationSettings.projectUpdates}
-                    onCheckedChange={() => handleNotificationChange('projectUpdates')}
-                  />
-                </div>
-
-                <Separator />
-
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="deadline-reminders">Deadline Reminders</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Receive reminders about upcoming project deadlines
-                    </p>
-                  </div>
-                  <Switch
-                    id="deadline-reminders"
-                    checked={notificationSettings.deadlineReminders}
-                    onCheckedChange={() => handleNotificationChange('deadlineReminders')}
-                  />
-                </div>
-
-                <Separator />
-
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="system-announcements">System Announcements</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Important announcements about the portal and university events
-                    </p>
-                  </div>
-                  <Switch
-                    id="system-announcements"
-                    checked={notificationSettings.systemAnnouncements}
-                    onCheckedChange={() => handleNotificationChange('systemAnnouncements')}
-                  />
+                <div className="min-w-0 space-y-1">
+                  <CardTitle className="text-xl font-medium">Notification Preferences</CardTitle>
+                  <CardDescription>
+                    Manage how you receive notifications and updates
+                  </CardDescription>
                 </div>
               </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {[
+                {
+                  id: "email-notifications",
+                  key: "emailNotifications" as const,
+                  label: "Email Notifications",
+                  description: "Receive email notifications for important updates",
+                },
+                {
+                  id: "project-updates",
+                  key: "projectUpdates" as const,
+                  label: "Project Updates",
+                  description: "Notifications about changes to projects you're involved with",
+                },
+                {
+                  id: "deadline-reminders",
+                  key: "deadlineReminders" as const,
+                  label: "Deadline Reminders",
+                  description: "Receive reminders about upcoming project deadlines",
+                },
+                {
+                  id: "system-announcements",
+                  key: "systemAnnouncements" as const,
+                  label: "System Announcements",
+                  description: "Important announcements about the portal and university events",
+                },
+              ].map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-4 rounded-2xl bg-md-surface-container-low p-4 transition-colors duration-200 ease-md hover:bg-md-surface-container-high"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <Label htmlFor={item.id} className="text-sm font-medium text-md-on-surface cursor-pointer">
+                      {item.label}
+                    </Label>
+                    <p className="text-xs sm:text-sm text-md-on-surface-variant">
+                      {item.description}
+                    </p>
+                  </div>
+                  <Switch
+                    id={item.id}
+                    checked={notificationSettings[item.key]}
+                    onCheckedChange={() => handleNotificationChange(item.key)}
+                  />
+                </div>
+              ))}
             </CardContent>
-            <CardFooter className="flex justify-end">
-              <p className="text-sm text-muted-foreground">
+            <CardFooter className="pt-2 flex justify-end">
+              <p className="inline-flex items-center gap-1.5 text-xs text-md-on-surface-variant">
+                <CheckCircle2 className="h-3.5 w-3.5 text-md-primary shrink-0" />
                 Notification settings are saved automatically
               </p>
             </CardFooter>
           </Card>
         </TabsContent>
 
-        <TabsContent value="appearance">
+        {/* Appearance Tab */}
+        <TabsContent value="appearance" className="mt-0">
           <Card>
-            <CardHeader>
-              <CardTitle>Appearance</CardTitle>
-              <CardDescription>
-                Customize the appearance of the application
-              </CardDescription>
+            <CardHeader className="pb-4">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-md-primary-container text-md-on-primary-container">
+                  <Palette className="h-6 w-6" />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <CardTitle className="text-xl font-medium">Appearance</CardTitle>
+                  <CardDescription>
+                    Customize the appearance of the application
+                  </CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="space-y-4">
-                <h3 className="text-lg font-medium">Theme</h3>
-                <p className="text-sm text-muted-foreground">
-                  Select your preferred theme for the application.
-                </p>
-                <div className="grid grid-cols-3 gap-4">
+              <div className="rounded-3xl bg-md-surface-container-low p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-medium text-md-on-surface">Theme</h3>
+                    <p className="text-sm text-md-on-surface-variant mt-0.5">
+                      Select your preferred color scheme for the portal.
+                    </p>
+                  </div>
+                  <Badge variant="secondary" className="self-start sm:self-center capitalize">
+                    {theme === "system" ? "System preference" : `${theme} theme`}
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                   <Button
                     variant={theme === "light" ? "default" : "outline"}
-                    className="w-full"
+                    className="w-full h-12 gap-2 justify-center"
                     onClick={() => setTheme("light")}
                   >
-                    <Sun className="h-5 w-5 mr-2" />
+                    <Sun className="h-4 w-4 shrink-0" />
                     Light
                   </Button>
                   <Button
                     variant={theme === "dark" ? "default" : "outline"}
-                    className="w-full"
+                    className="w-full h-12 gap-2 justify-center"
                     onClick={() => setTheme("dark")}
                   >
-                    <Moon className="h-5 w-5 mr-2" />
+                    <Moon className="h-4 w-4 shrink-0" />
                     Dark
                   </Button>
                   <Button
                     variant={theme === "system" ? "default" : "outline"}
-                    className="w-full"
+                    className="w-full h-12 gap-2 justify-center"
                     onClick={() => setTheme("system")}
                   >
-                    <Monitor className="h-5 w-5 mr-2" />
+                    <Monitor className="h-4 w-4 shrink-0" />
                     System
                   </Button>
                 </div>
-                <p className="text-sm text-muted-foreground mt-3">
-                  {theme === "system"
-                    ? "Using your system theme preference"
-                    : `Using ${theme} theme`}
-                </p>
               </div>
             </CardContent>
           </Card>
