@@ -23,6 +23,30 @@ const upload = multer({
     },
 });
 
+const ENROLLMENT_CONFLICT_DOMAIN_ERRORS = [
+    /^New enrollment number cannot be empty$/,
+    /^Student record not found$/,
+    /^Only student accounts have enrollment numbers$/,
+    /^Enrollment number .+ is already assigned to .+$/,
+];
+
+const SUPERVISOR_CONFLICT_DOMAIN_ERRORS = [
+    /^Project team with ID \d+ not found$/,
+    /^No target supervisor specified to resolve this conflict$/,
+    /^The selected user is not a valid faculty supervisor$/,
+    /^No accepted members found in this group$/,
+    /^Project topic ID \d+ not found$/,
+];
+
+function isKnownDomainError(error: any, patterns: RegExp[]): error is Error {
+    return (
+        error instanceof Error &&
+        typeof (error as any).code === "undefined" &&
+        typeof (error as any).severity === "undefined" &&
+        patterns.some((pattern) => pattern.test(error.message))
+    );
+}
+
 function parseOptionalCourseFilter(raw: unknown): "BCA" | "MCA" | undefined | null {
     if (raw === undefined || raw === null || raw === "") return undefined;
     if (typeof raw !== "string") return null;
@@ -345,7 +369,10 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
             });
         } catch (error: any) {
             console.error("Failed to resolve enrollment conflict:", error);
-            res.status(400).json({ message: error.message || "Failed to resolve enrollment conflict", code: "RESOLVE_FAILED" });
+            if (isKnownDomainError(error, ENROLLMENT_CONFLICT_DOMAIN_ERRORS)) {
+                return res.status(400).json({ message: error.message, code: "RESOLVE_FAILED" });
+            }
+            res.status(500).json({ message: "Failed to resolve enrollment conflict", code: "RESOLVE_FAILED" });
         }
     });
 
@@ -393,7 +420,10 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
             res.json(result);
         } catch (error: any) {
             console.error("Failed to resolve supervisor conflict:", error);
-            res.status(400).json({ message: error.message || "Failed to resolve supervisor conflict", code: "RESOLVE_FAILED" });
+            if (isKnownDomainError(error, SUPERVISOR_CONFLICT_DOMAIN_ERRORS)) {
+                return res.status(400).json({ message: error.message, code: "RESOLVE_FAILED" });
+            }
+            res.status(500).json({ message: "Failed to resolve supervisor conflict", code: "RESOLVE_FAILED" });
         }
     });
 
