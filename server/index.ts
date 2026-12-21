@@ -27,16 +27,39 @@ import { setupWebSocket } from "./websocket";
 const app = express();
 
 // Security: Set robust HTTP headers via helmet
-// In local/LAN deployments (HTTP), disable HSTS and CSP upgrade-insecure-requests
-// so remote LAN clients and local browsers are not forcibly upgraded to HTTPS.
+// Enable a production-safe CSP while keeping local/LAN HTTP deployments functional
+// (HSTS and upgrade-insecure-requests remain gated on ENABLE_HSTS === "true").
+const isDev = process.env.NODE_ENV === "development";
 app.use(helmet({
-  contentSecurityPolicy: false,
-  crossOriginResourcePolicy: { policy: "cross-origin" },
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: isDev ? ["'self'", "'unsafe-inline'", "'unsafe-eval'"] : ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+      imgSrc: ["'self'", "data:", "blob:"],
+      connectSrc: ["'self'", "ws:", "wss:"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'none'"],
+      ...(process.env.ENABLE_HSTS === "true" ? { upgradeInsecureRequests: [] } : {}),
+    },
+  },
+  crossOriginResourcePolicy: { policy: "same-origin" },
   hsts: process.env.ENABLE_HSTS === "true",
 }));
 
-// Configure middleware for application/json and form-url parsing with explicit size bounds
-app.use(express.json({ limit: "25mb" }));
+// Configure middleware for application/json and form-url parsing with explicit size bounds.
+// POST /api/admin/import mounts its own route-level 25mb JSON parser after RBAC checks.
+const defaultJsonParser = express.json({ limit: "1mb" });
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (req.method === "POST" && req.path.replace(/\/+$/, "") === "/api/admin/import") {
+    return next();
+  }
+  return defaultJsonParser(req, res, next);
+});
 app.use(express.urlencoded({ extended: false, limit: "2mb" }));
 
 /**
@@ -108,6 +131,61 @@ async function startServer(): Promise<void> {
     } else {
       serveStatic(app);
     }
+
+    // 3.5 Centralized Express error handler (must be mounted after routes/middleware)
+    app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+      if (res.headersSent) {
+        return next(err);
+      }
+
+      console.error("[error]", {
+        method: req.method,
+        path: req.path,
+        name: err?.name,
+        code: err?.code,
+        type: err?.type,
+        status: err?.status ?? err?.statusCode,
+        message: err?.message,
+        stack: err?.stack,
+      });
+
+      if (err instanceof SyntaxError && (err as any).status === 400 && "body" in err) {
+        return res.status(400).json({ message: "Invalid JSON payload" });
+      }
+
+      if (
+        err?.type === "entity.too.large" ||
+        err?.status === 413 ||
+        err?.statusCode === 413 ||
+        err?.code === "LIMIT_FILE_SIZE"
+      ) {
+        return res.status(413).json({ message: "Request payload too large" });
+      }
+
+      if (err?.name === "MulterError") {
+        return res.status(400).json({ message: "Invalid file upload request" });
+      }
+
+      const rawStatus = err?.status ?? err?.statusCode;
+      const status =
+        typeof rawStatus === "number" && Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus < 600
+          ? rawStatus
+          : 500;
+
+      if (status >= 500) {
+        return res.status(status).json({ message: "Internal server error" });
+      }
+
+      const clientMessages: Record<number, string> = {
+        400: "Bad request",
+        401: "Unauthorized",
+        403: "Forbidden",
+        404: "Not found",
+        415: "Unsupported media type",
+        429: "Too many requests",
+      };
+      return res.status(status).json({ message: clientMessages[status] || "Request could not be processed" });
+    });
 
     // 4. Begin accepting incoming requests explicitly on all IPv4 network interfaces
     server.listen(Number(port), "0.0.0.0", async () => {

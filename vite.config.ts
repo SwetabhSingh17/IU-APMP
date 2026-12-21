@@ -1,6 +1,21 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
+import { networkInterfaces } from "os";
+
+export function getAllowedHosts(): string[] {
+  const envHosts = (process.env.ALLOWED_HOSTS || "")
+    .split(",")
+    .map((host) => host.trim())
+    .filter(Boolean);
+
+  const lanHosts = Object.values(networkInterfaces())
+    .flat()
+    .filter((net): net is NonNullable<typeof net> => Boolean(net && net.family === "IPv4" && !net.internal))
+    .map((net) => net.address);
+
+  return Array.from(new Set(["localhost", "127.0.0.1", "::1", "[::1]", ...lanHosts, ...envHosts]));
+}
 
 export default defineConfig({
   plugins: [
@@ -41,6 +56,6 @@ export default defineConfig({
     host: true, // Listen on all addresses, including IPv4 and IPv6
     port: 5173,
     strictPort: false,
-    allowedHosts: true,
+    allowedHosts: getAllowedHosts(),
   },
 });

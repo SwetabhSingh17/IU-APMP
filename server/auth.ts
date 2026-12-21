@@ -135,7 +135,6 @@ export function setupAuth(app: Express, storage: DBStorage) {
     if (req.isAuthenticated() && req.user?.forcePasswordReset) {
       const allowedPaths = [
         "/api/user",
-        "/api/user/profile",
         "/api/user/change-password",
         "/api/logout",
       ];
@@ -155,15 +154,12 @@ export function setupAuth(app: Express, storage: DBStorage) {
     new LocalStrategy(async (username, password, done) => {
       try {
         const user = await storage.getUserByUsername(username);
-        if (!user) {
-          return done(null, false, { message: "Invalid username or password", code: "USER_NOT_FOUND" } as any);
-        }
-        if (user.isDeleted) {
-          return done(null, false, { message: "This account has been deactivated. Please contact an administrator.", code: "ACCOUNT_DEACTIVATED" } as any);
+        if (!user || user.isDeleted) {
+          return done(null, false, { message: "Invalid username or password", code: "INVALID_CREDENTIALS" } as any);
         }
         const isMatch = await comparePasswords(password, user.password);
         if (!isMatch) {
-          return done(null, false, { message: "Invalid username or password", code: "INVALID_PASSWORD" } as any);
+          return done(null, false, { message: "Invalid username or password", code: "INVALID_CREDENTIALS" } as any);
         }
 
         return done(null, user);
@@ -178,7 +174,7 @@ export function setupAuth(app: Express, storage: DBStorage) {
   passport.deserializeUser(async (id: number, done) => {
     try {
       const user = await storage.getUser(id);
-      if (!user) {
+      if (!user || user.isDeleted) {
         return done(null, false);
       }
       done(null, user);
@@ -253,18 +249,18 @@ export function setupAuth(app: Express, storage: DBStorage) {
   });
 
   app.post("/api/login", authLimiter, (req: Request, res: Response, next: NextFunction) => {
-    passport.authenticate("local", (err: any, user: Express.User | false, info: any) => {
+    passport.authenticate("local", (err: any, user: Express.User | false) => {
       if (err) {
         console.error("Login authentication error:", err);
         return res.status(500).json({
-          message: err.message || "An internal error occurred during authentication",
-          code: info?.code || "AUTH_SERVER_ERROR",
+          message: "An internal error occurred during authentication",
+          code: "AUTH_SERVER_ERROR",
         });
       }
       if (!user) {
         return res.status(401).json({
-          message: info?.message || "Invalid username or password",
-          code: info?.code || "INVALID_CREDENTIALS",
+          message: "Invalid username or password",
+          code: "INVALID_CREDENTIALS",
         });
       }
 
@@ -300,6 +296,15 @@ export function setupAuth(app: Express, storage: DBStorage) {
 
 
 
+  const profileUpdateSchema = z.object({
+    firstName: z.string().trim().min(1, "First name is required").max(100).optional(),
+    lastName: z.string().trim().min(1, "Last name is required").max(100).optional(),
+    email: z.string().trim().email("Invalid email address").max(255).optional(),
+    prefix: z.string().trim().max(32).nullable().optional(),
+    mobile: z.string().trim().max(20).nullable().optional(),
+    designation: z.string().trim().max(100).nullable().optional(),
+  }).strict();
+
   // Update own profile
   app.patch("/api/user/profile", async (req, res, next) => {
     if (!req.isAuthenticated()) {
@@ -307,11 +312,19 @@ export function setupAuth(app: Express, storage: DBStorage) {
     }
 
     try {
+      const parsed = profileUpdateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          message: parsed.error.errors[0]?.message || "Invalid profile details",
+          errors: parsed.error.errors,
+        });
+      }
+
       const userRole = (req.user as any)?.role;
       const isAdminOrCoordinator = userRole === UserRole.ADMIN || userRole === UserRole.COORDINATOR;
 
       // RBAC check: Only ADMIN and COORDINATOR can modify designation
-      if (req.body.designation !== undefined && req.body.designation !== (req.user as any)?.designation) {
+      if (parsed.data.designation !== undefined && parsed.data.designation !== (req.user as any)?.designation) {
         if (!isAdminOrCoordinator) {
           return res.status(403).json({
             message: "Access denied. Only administrators and coordinators can update designation.",
@@ -320,17 +333,19 @@ export function setupAuth(app: Express, storage: DBStorage) {
         }
       }
 
-      const allowedFields = ['firstName', 'lastName', 'email', 'prefix', 'mobile'];
-      if (isAdminOrCoordinator) {
-        allowedFields.push('designation');
+      const updateData: Record<string, any> = {};
+      if (parsed.data.firstName !== undefined) updateData.firstName = parsed.data.firstName;
+      if (parsed.data.lastName !== undefined) updateData.lastName = parsed.data.lastName;
+      if (parsed.data.email !== undefined) updateData.email = parsed.data.email;
+      if (parsed.data.prefix !== undefined) updateData.prefix = parsed.data.prefix;
+      if (parsed.data.mobile !== undefined) updateData.mobile = parsed.data.mobile;
+      if (isAdminOrCoordinator && parsed.data.designation !== undefined) {
+        updateData.designation = parsed.data.designation;
       }
 
-      const updateData = Object.entries(req.body).reduce((acc, [key, value]) => {
-        if (allowedFields.includes(key)) {
-          acc[key] = value;
-        }
-        return acc;
-      }, {} as Record<string, any>);
+      if (Object.keys(updateData).length === 0) {
+        return res.status(400).json({ message: "No valid profile fields provided" });
+      }
 
       const user = await storage.updateUser(req.user.id, updateData);
       if (!user) {
@@ -379,6 +394,15 @@ export function setupAuth(app: Express, storage: DBStorage) {
     }
   });
 
+  const changePasswordSchema = z.object({
+    currentPassword: z.string().min(1, "Current password is required").max(128, "Current password is too long"),
+    newPassword: z.string().min(8, "New password must be at least 8 characters long").max(128, "New password must be at most 128 characters long"),
+    confirmPassword: z.string().max(128).optional(),
+  }).strict().refine(
+    (data) => data.confirmPassword === undefined || data.confirmPassword === data.newPassword,
+    { message: "Passwords do not match", path: ["confirmPassword"] }
+  );
+
   // Change password
   app.post("/api/user/change-password", async (req, res, next) => {
     if (!req.isAuthenticated()) {
@@ -386,29 +410,48 @@ export function setupAuth(app: Express, storage: DBStorage) {
     }
 
     try {
-      const { currentPassword, newPassword } = req.body;
-      const user = await storage.getUser(req.user.id);
-
-      if (!user || !(await comparePasswords(currentPassword, user.password))) {
-        return res.status(400).json({ message: "Current password is incorrect" });
+      const parsed = changePasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          message: parsed.error.errors[0]?.message || "Invalid password change request",
+          errors: parsed.error.errors,
+        });
       }
 
-      if (!newPassword || newPassword.length < 6) {
-        return res.status(400).json({ message: "New password must be at least 6 characters long" });
+      const { currentPassword, newPassword } = parsed.data;
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+
+      if (!user || user.isDeleted || !(await comparePasswords(currentPassword, user.password))) {
+        return res.status(400).json({ message: "Current password is incorrect" });
       }
 
       // Generate secure hash for the new password and clear the forced reset flag
       const hashedPassword = await hashPassword(newPassword);
-      const updatedUser = await storage.updateUser(req.user.id, {
+      const updatedUser = await storage.updateUser(userId, {
         password: hashedPassword,
         forcePasswordReset: false,
       });
 
-      if (req.user) {
-        (req.user as any).forcePasswordReset = false;
-      }
+      const safeUser = updatedUser || { ...user, forcePasswordReset: false };
 
-      const { password, ...userWithoutPassword } = updatedUser || user;
+      // Regenerate current session ID (preserving the logged-in user) and persist before revoking others
+      await new Promise<void>((resolve, reject) => {
+        req.session.regenerate((regenErr) => {
+          if (regenErr) return reject(regenErr);
+          req.login(safeUser, (loginErr) => {
+            if (loginErr) return reject(loginErr);
+            req.session.save((saveErr) => {
+              if (saveErr) return reject(saveErr);
+              resolve();
+            });
+          });
+        });
+      });
+
+      await storage.revokeUserSessions(userId, req.sessionID);
+
+      const { password, ...userWithoutPassword } = safeUser;
       res.status(200).json({
         message: "Password updated successfully",
         user: { ...userWithoutPassword, forcePasswordReset: false },

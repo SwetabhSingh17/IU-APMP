@@ -1,4 +1,4 @@
-import { Router, Request, Response } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import passport from "passport";
 import { DBStorage } from "../db-storage";
 import { authLimiter } from "../auth";
@@ -24,10 +24,32 @@ export function registerAuthRoutes(router: Router, storage: DBStorage) {
         res.json({ message: "Login successful", user: userWithoutPassword });
     });
 
-    router.post("/auth/logout", (req: Request, res: Response) => {
+    router.post("/auth/logout", (req: Request, res: Response, next: NextFunction) => {
         req.logout((err: any) => {
-            // ignore err
-            res.json({ message: "Logout successful" });
+            if (err) {
+                console.error("Legacy logout error:", err);
+                return next(err);
+            }
+            const clearSessionCookie = () => {
+                res.clearCookie("connect.sid", {
+                    httpOnly: true,
+                    sameSite: "lax",
+                    secure: process.env.COOKIE_SECURE === "true",
+                });
+            };
+            if (req.session) {
+                req.session.destroy((destroyErr: any) => {
+                    if (destroyErr) {
+                        console.error("Legacy session destroy error:", destroyErr);
+                        return res.status(500).json({ message: "Failed to terminate session" });
+                    }
+                    clearSessionCookie();
+                    return res.status(200).json({ message: "Logout successful" });
+                });
+            } else {
+                clearSessionCookie();
+                return res.status(200).json({ message: "Logout successful" });
+            }
         });
     });
 }
