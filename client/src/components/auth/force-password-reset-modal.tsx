@@ -53,9 +53,13 @@ export function ForcePasswordResetModal() {
       return;
     }
 
-    // Validate minimum password length
-    if (!formData.newPassword || formData.newPassword.length < 6) {
-      setErrorMessage("New password must be at least 6 characters long.");
+    // Validate password length bounds (matches server min 8, max 128)
+    if (!formData.newPassword || formData.newPassword.length < 8) {
+      setErrorMessage("New password must be at least 8 characters long.");
+      return;
+    }
+    if (formData.newPassword.length > 128) {
+      setErrorMessage("New password must be at most 128 characters long.");
       return;
     }
 
@@ -189,7 +193,7 @@ export function ForcePasswordResetModal() {
               <Input
                 id="new-pwd"
                 type={showNew ? "text" : "password"}
-                placeholder="At least 6 characters"
+                placeholder="8–128 characters"
                 value={formData.newPassword}
                 onChange={(e) => setFormData((prev) => ({ ...prev, newPassword: e.target.value }))}
                 className="pr-10 bg-background/50 border-input"

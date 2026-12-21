@@ -77,85 +77,22 @@ This document outlines suggested architectural, security, and maintenance improv
 
 ### 🟡 Medium Priority
 
-- [ ] **Cross-Course Student Enumeration & Student-to-Student GitHub PII Leakage on `GET /api/students`** — `server/routes/users.ts:107-157` — **OPEN**
-  - **Issue:** Students calling `GET /api/students` (`server/routes/users.ts:107-157`) can omit `?course=` or query another course to enumerate all students' `enrollmentNumber`, `course`, and `groupId`. Additionally, `supervisedStudentIds` (`lines 121-123`) is `null` for `STUDENT` callers, causing `canViewGithub` (`line 137`) to evaluate `true` for all students and expose every student's `githubUsername`, `githubProfileUrl`, and `githubRepoUrl` to every other student.
-  - **Fix:** Lock `course` to `req.user.course` for `STUDENT` callers and restrict `canViewGithub` so students only see GitHub details for themselves and their accepted teammates.
+*No open code-level medium-priority issues remain.* All Medium-priority findings (input validation, global `1mb` JSON limit + route-level `25mb` import parser, CSP/CORP, global error handler, session rotation/revocation, `isDeleted` & `forcePasswordReset` hardening, uniform login errors, legacy `/auth/logout`, cross-course student & GitHub PII isolation, supervisor delete/direct-topic checks, team course/size/dedup enforcement, server-side Excel formula neutralization, `0o600`/`0o700` backup permissions, `GET /api/stats` course scoping & 10s aggregate cache, `execFile` CLI backup/restore scripts w/ path containment, and hardcoded PII removal) were resolved in the post-v2.4.3 swarm hardening pass (see [Resolved Issues & Release Changelog](#resolved-issues--release-changelog)).
 
-- [ ] **Supervisors Can Delete Approved & Allotted Topics via `DELETE /api/topics/:id`** — `server/routes/topics.ts:572-604` — **OPEN**
-  - **Issue:** Despite the comment at `server/routes/topics.ts:587` ("Supervisors can only delete their own pending topics"), `lines 588-592` only check `submittedById === req.user.id` and omit `topic.status === "pending"` and `isTopicAllotted` checks, allowing supervisors to soft-delete approved and active allotted topics.
-  - **Fix:** Enforce `topic.status === "pending"` and `!await storage.isTopicAllotted(topicId)` for `SUPERVISOR` deletions.
+- [ ] **TLS Termination & Backup Encryption at Rest (Operational / Deployment)** *(Partial — `0o700` dir / `0o600` file permissions and `ENABLE_HSTS`-gated CSP `upgradeInsecureRequests` implemented; TLS proxy & disk encryption depend on host deployment)* — `server/index.ts`, `start_server.bat`, `start-network.sh`, `server/db-storage.ts` — **OPEN (OPERATIONAL)**
+  - **Issue:** Host-level HTTPS termination (reverse proxy with `ENABLE_HSTS=true` and `COOKIE_SECURE=true`) and optional backup encryption at rest remain deployment responsibilities for intranet/LAN deployments.
 
-- [ ] **Team Course Isolation & Size-Constraint Bypass + Missing Validation in Group Endpoints** — `server/routes/groups.ts:9-121,124-202,478-514,537-556,626-684` — **OPEN**
-  - **Issue:** In `POST /api/student-groups` (`lines 9-121`), when `req.user.course` is null/unset, `teamCourse` is falsy and `lines 73-90` skip cross-course validation and BCA/MCA size limits, while `name`/`description` lack Zod validation. `PATCH /:groupId/members` (`lines 124-202`) does not validate `enrollmentNumbers` as a deduplicated array or check `group.course`/allotted topic course. `PATCH /:groupId/topic` (`lines 478-514`) skips `topic.course === group.course`, `PATCH /:groupId` (`lines 537-556`) lacks Zod validation on `name`/`course`, and `POST /:groupId/members` (`lines 626-684`) does not validate `req.body.userId` as a positive integer.
-  - **Fix:** Add Zod validation across all group routes, require a valid `BCA`/`MCA` course on team creation, deduplicate `enrollmentNumbers`, and enforce `group.course === student.course === topic.course`.
-
-- [ ] **Missing Input Validation Across Profile, Password, Topic, Onboarding, Notifications, Assessment & Pagination Routes (+ 25MB Global JSON Limit)** — `server/index.ts:39`, `server/auth.ts:298-339,377-413`, `server/routes/admin.ts:26-27,1000`, `server/routes/projects.ts:52-53,116-120`, `server/routes/topics.ts:79-81,408-411,462-474`, `server/routes/users.ts:66-84`, `shared/schema.ts:149` — **OPEN**
-  - **Issue:** `PATCH /api/user/profile` (`server/auth.ts:298-339`) lacks Zod validation; `POST /api/user/change-password` (`server/auth.ts:377-413`) only checks `newPassword.length < 6` without type or max-length bounds (which, combined with `express.json({ limit: "25mb" })` at `server/index.ts:39`, allows multi-megabyte `scrypt` CPU DoS). Unbounded `page`/`limit` (`admin.ts:26-27`, `projects.ts:52-53`, `topics.ts:79-81`), arbitrary `course` (`admin.ts:1000`), unvalidated `PUT /api/topics/:id` (`topics.ts:462-474`), missing `faculty.role === UserRole.SUPERVISOR` check (`topics.ts:408-411`), unvalidated boolean `PATCH /api/user/notifications` (`users.ts:66-84`), and unbounded assessment `score` (`projects.ts:116-120`, `shared/schema.ts:149`) also lack strict validation.
-  - **Fix:** Reduce the global JSON limit (e.g., `"1mb"`, applying larger limits only to import routes), clamp `page >= 1` and `1 <= limit <= 100`, validate `course` against `["BCA", "MCA"]`, verify `faculty.role` in `/api/topics/direct`, and enforce strict Zod schemas (e.g., password `min(8).max(128)`, assessment `score` `0..100`, strict booleans) across all listed endpoints.
-
-- [ ] **Spreadsheet Formula (CSV/Excel) Injection in Exports** — `server/db-storage.ts:3194-3239,3241-3853`, `client/src/pages/track-progress.tsx:65-69` — **OPEN**
-  - **Issue:** `generateExcelReport()` (`server/db-storage.ts:3194-3239`), `generateUniversityExcelReport()` (`lines 3241-3853`), and `exportExcelMutation` (`client/src/pages/track-progress.tsx:65-69`) write user-controlled strings (`firstName`, `lastName`, `email`, `topic.title`, `topic.description`, `group.name`, `feedback`, `milestone.title`) into Excel cells without neutralizing leading formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`).
-  - **Fix:** Neutralize any string cell value beginning with `[=+\-@\t\r]` by prefixing a single quote (`'`) or stripping unsafe leading characters before `ws.addRow` / export generation.
-
-- [ ] **Soft-Deleted Users Retain Sessions, `forcePasswordReset` Allows `/api/user/profile` Edits & No Session Invalidation on Password Change** — `server/auth.ts:123-140,177-187,377-413`, `server/db-storage.ts:83-86` — **OPEN**
-  - **Issue:** `passport.deserializeUser` (`server/auth.ts:123-140`) calls `storage.getUser(id)` (`server/db-storage.ts:83-86`) without checking `isDeleted = false`, allowing deactivated users to remain authenticated across rolling sessions. The `forcePasswordReset` middleware (`server/auth.ts:177-187`) permits `PATCH /api/user/profile` before password reset, and `POST /api/user/change-password` (`lines 377-413`) neither rotates the current session ID nor invalidates other active sessions in PostgreSQL.
-  - **Fix:** Reject `user.isDeleted` in `deserializeUser`, remove `/api/user/profile` from `allowedPaths` in `forcePasswordReset`, and rotate/revoke the user's sessions upon password change.
-
-- [ ] **CSP Disabled Globally, Permissive CORP (`cross-origin`), and Cleartext HTTP Network Binding** — `server/index.ts:32-36,113`, `start_server.bat:79-103`, `start-network.sh:40-41` — **OPEN**
-  - **Issue:** `helmet({...})` (`server/index.ts:32-36`) sets `contentSecurityPolicy: false` and `crossOriginResourcePolicy: "cross-origin"`, weakening XSS defense-in-depth and cross-origin isolation. Direct `0.0.0.0` HTTP binding (`server/index.ts:113`, `start_server.bat:79-103`, `start-network.sh:40-41`) exposes credentials/cookies over cleartext LAN, and `start-network.sh` runs `NODE_ENV=development` on the network.
-  - **Fix:** Enable a strict production CSP, set `crossOriginResourcePolicy: { policy: "same-origin" }`, terminate TLS at a reverse proxy with `ENABLE_HSTS=true`, and avoid running `NODE_ENV=development` on shared networks.
-
-- [ ] **Username/Account-Status Enumeration & Raw Error/Stack-Trace Leakage** — `server/auth.ts:147-156,253-263`, `server/index.ts`, `server/routes/admin.ts:185,300,348,460,622,854,951,1028`, `server/routes/groups.ts:116,197,512,532,554,586,621,682`, `server/routes/topics.ts:373,429`, `server/routes/projects.ts:43` — **OPEN**
-  - **Issue:** `LocalStrategy` / `POST /api/login` (`server/auth.ts:147-156,253-263`) expose distinct `code` values (`"USER_NOT_FOUND"` vs `"INVALID_PASSWORD"` vs `"ACCOUNT_DEACTIVATED"`) on 401 and return raw `err.message` on 500. Route catch blocks across `admin.ts`, `groups.ts`, `topics.ts`, and `projects.ts` return raw `error.message` to clients, and `server/index.ts` lacks a global Express error handler `(err, req, res, next)` (risking stack-trace leakage in `NODE_ENV=development`).
-  - **Fix:** Return a uniform 401 code/message on failed logins, return generic 500 messages while logging details server-side, and mount a centralized Express error handler in `server/index.ts`.
-
-- [ ] **Unencrypted Sensitive Backups & Snapshots Written to Disk with Default Permissions** — `server/db-storage.ts:2756,2880-2926,2973-2982` — **OPEN**
-  - **Issue:** `exportData()` (`line 2756`), `createFullBackupPackage()` (`lines 2880-2926`), and `createPreRestoreSnapshot()` (`lines 2973-2982`) write full database dumps (including `users` scrypt `password` hashes, `email`, `mobile`, `enrollmentNumber`) as plaintext `.zip`/`.json` files in `database/backups/` via `fs.writeFile` without encryption or `mode: 0o600`.
-  - **Fix:** Write backup artifacts with restrictive permissions (`mode: 0o600`), encrypt sensitive backups at rest (or redact secrets where not required for recovery), and enforce backup retention/cleanup.
-
-- [ ] **Legacy `POST /auth/logout` Ignores Errors & Leaves Session Row Intact** — `server/routes/auth.ts:27-32` — **OPEN**
-  - **Issue:** `POST /auth/logout` ignores `req.logout` errors, returns `200`, and does not call `req.session.destroy()`.
-  - **Fix:** Destroy the PostgreSQL session, clear `connect.sid`, and handle errors uniformly (or retire the legacy `/auth/*` surface once scripts use `/api/*`).
-
-- [ ] **Full-Table In-Memory Loads on `GET /api/stats` (Resource Exhaustion Risk)** — `server/routes/stats.ts:15-17` — **OPEN**
-  - **Issue:** Every authenticated caller (including students) triggers `getAllProjects()`, `getAllTopics()`, and `getAllUsers()` into memory before filtering.
-  - **Fix:** Replace full-table scans with role-scoped SQL aggregate queries and/or short-TTL caching.
-
-- [ ] **`dangerouslySetInnerHTML` in Chart Wrapper (Low / Informational)** — `client/src/components/ui/chart.tsx:79` — **INFO**
-  - **Issue:** Standard shadcn Recharts helper injects `<style>` CSS variables via `dangerouslySetInnerHTML`. Currently safe with static config keys, but must never accept untrusted user-supplied keys/colors.
-  - **Note:** Verified `sql.raw` usages in `server/db-storage.ts:2958,3215,3422` use strictly hardcoded table allowlists (no SQL injection).
-
-- [ ] **Shell Command Injection & Output Path Traversal in Local DB CLI Scripts** — `scripts/backup_schema.ts:12,35-55`, `scripts/restore_schema.ts:12,53-67` — **OPEN**
-  - **Issue:** `createBackup` (`scripts/backup_schema.ts:12,35-55`) and `restoreDatabase` (`scripts/restore_schema.ts:12,53-67`) concatenate CLI arguments (`--output=`, positional `backupFile`) and env vars (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME`) into shell command strings passed to `child_process.exec` (`execAsync`), and `backup_schema.ts` joins `--output=` into `backupsDir` without path traversal containment checks.
-  - **Fix:** Replace `execAsync` shell strings with `execFile` / `spawn(..., { shell: false })` using argument arrays, and sanitize `--output` with `path.basename` / `path.resolve` containment checks inside `backupsDir`.
-
-- [ ] **Hardcoded Real Student PII & Local Developer Path Committed in Utility Script** — `scripts/update_student_mobiles_from_excel.ts:41,82-105` — **OPEN**
-  - **Issue:** Real student names, enrollment numbers (`2400101960`, `2400101894`, `2400104148`, `2400103612`), a personal mobile number (`7275121578`), and a local filesystem path (`/Users/swetabhsingh/Developer/...`) are hardcoded in `scripts/update_student_mobiles_from_excel.ts:41,82-105`.
-  - **Fix:** Remove hardcoded student PII and developer paths from version control, pass the workbook path via CLI argument or environment variable, and keep exception mappings out of Git.
+- [ ] **`dangerouslySetInnerHTML` in Chart Wrapper (Low / Informational)** — `client/src/components/ui/chart.tsx` — **MITIGATED / INFO**
+  - **Issue:** Standard shadcn Recharts helper injects `<style>` CSS variables via `dangerouslySetInnerHTML`. Hardened with strict identifier regex (`/^[a-zA-Z0-9_-]+$/`) and `sanitizeCssColor()` value allowlisting; omit `<style>` when no valid declarations remain.
+  - **Note:** Verified `sql.raw` usages in `server/db-storage.ts` use strictly hardcoded table allowlists (no SQL injection).
 
 ---
 
 ### ⚪ Low Priority
 
-- [ ] **Default Password Echoed in Admin Reset Response & `username` Fallback** — `server/routes/admin.ts:687,696,732` — **OPEN**
-  - **Issue:** Admin password reset endpoints (`server/routes/admin.ts:687,696,732`) echo the reset default password in the JSON response `message` and fall back to `username` when `enrollmentNumber`/`empId` is missing.
-  - **Fix:** Omit the password value from the JSON response message and handle missing identifier fields explicitly.
+*All open low-priority code items were resolved in the post-v2.4.3 swarm hardening pass* (see [Resolved Issues & Release Changelog](#resolved-issues--release-changelog)).
 
-- [ ] **Cross-Course Aggregate Stats & Activity Course Fallback for Students** — `server/routes/stats.ts:15-51,318` — **OPEN**
-  - **Issue:** `GET /api/stats` (`server/routes/stats.ts:15-51`) allows `STUDENT` callers to pass `?course=` or omit `course` for `baseStats`, and `GET /api/activities` (`line 318`) falls back to `requestedCourse` if `req.user.course` is empty.
-  - **Fix:** Lock `courseFilter` strictly to `req.user.course` for `STUDENT` callers in both endpoints.
-
-- [ ] **`generateSqlDump` Escaping, NUL/NaN, and Drizzle CamelCase Column-Name Gaps** — `server/db-storage.ts:2686-2750` — **OPEN**
-  - **Issue:** `DBStorage.generateSqlDump()` (`server/db-storage.ts:2686-2750`) only replaces `'` with `''` in `escapeSql`, omits `SET standard_conforming_strings = on;`, does not strip `\x00` or guard `NaN`/`Infinity` numbers, and outputs Drizzle camelCase keys (`Object.keys(rows[0])`) instead of PostgreSQL snake_case column names.
-  - **Fix:** Emit `SET standard_conforming_strings = on;`, sanitize NUL bytes and non-finite numbers, and map Drizzle keys to SQL column names (or prefer `pg_dump` via `execFile`).
-
-- [ ] **Vite `allowedHosts: true` & `process.exit(1)` on Logger Error** — `server/vite.ts:22-40`, `vite.config.ts:40-45`, `start-network.sh:40-41` — **OPEN**
-  - **Issue:** `setupVite()` (`server/vite.ts:22-40`) and `vite.config.ts:40-45` set `allowedHosts: true`, disabling Host-header validation on the network-bound dev server (`start-network.sh:40-41`), and `customLogger.error` calls `process.exit(1)`.
-  - **Fix:** Restrict `allowedHosts` to expected local/LAN hosts and remove `process.exit(1)` from `customLogger.error`.
-
-- [ ] **Minor URL/CSS Hygiene & Dev Seed Credential File** — `shared/schema.ts:484-488`, `client/src/components/github-badge.tsx:17`, `client/src/pages/settings.tsx:551`, `client/src/components/auth/github-profile-modal.tsx:185`, `client/src/components/ui/chart.tsx:79`, `scripts/seed_test_data.ts:27,130-133` — **OPEN**
-  - **Issue:** `githubProfileSchema.githubProfileUrl` (`shared/schema.ts:484-488`) is unconstrained in Zod (though `normalizeGithubProfile` filters server-side), `getSafeGithubUrl` (`github-badge.tsx:17`, `settings.tsx:551`, `github-profile-modal.tsx:185`) permits `http://` in addition to `https://`, unused `ChartStyle` (`client/src/components/ui/chart.tsx:79`) uses `dangerouslySetInnerHTML`, and `scripts/seed_test_data.ts:27,130-133` writes plaintext test credentials to `AccDet.txt`.
-  - **Fix:** Enforce `https://` for GitHub URLs and add URL validation to `githubProfileSchema.githubProfileUrl`, escape CSS tokens or remove unused `ChartStyle`, and avoid writing plaintext credentials to disk in seed scripts.
+- **Minor Note:** `client/src/components/ui/chart.tsx` `SAFE_CSS_COLOR_FUNC_REGEX` intentionally omits `#`, so `var(--x, #hex)` CSS fallback syntax would be filtered out if introduced in future (no current callers affected).
 
 ---
 
@@ -239,6 +176,21 @@ This document outlines suggested architectural, security, and maintenance improv
 ---
 
 ## ✅ Resolved Issues & Release Changelog
+
+### Post-v2.4.3 - Medium & Low Security Hardening Swarm (Completed)
+
+- [x] **Auth, Headers, Sessions, Error Handling & Vite Host Hardening (`auth-core`)** — **COMPLETED**
+  - **Affected Files:** `server/index.ts`, `server/auth.ts`, `server/routes/auth.ts`, `server/vite.ts`, `vite.config.ts`, `client/src/components/auth/force-password-reset-modal.tsx`, `scripts/verify_supervisor_onboarding_and_rbac.ts`
+  - **Resolution:** Enabled production-safe Helmet CSP (`upgradeInsecureRequests` gated on `ENABLE_HSTS === "true"`), `CORP: same-origin`, `1mb` global `express.json()` limit (skipping `POST /api/admin/import`), and centralized error handler; enforced strict Zod on profile and password changes (`min(8).max(128)`, client modals aligned), session regeneration + `revokeUserSessions()` on password change, `user.isDeleted` rejection in `deserializeUser`, removed `/api/user/profile` from `forcePasswordReset` allowlist, unified `401` `INVALID_CREDENTIALS` login errors, fixed legacy `POST /auth/logout`, restricted Vite `allowedHosts`, and removed `process.exit(1)` from `customLogger.error`.
+- [x] **Schema Validation, Access Control, Pagination & Error Sanitization (`routes-api`)** — **COMPLETED**
+  - **Affected Files:** `shared/schema.ts`, `server/routes/{users,topics,groups,projects,stats,admin}.ts`
+  - **Resolution:** Bounded assessment `score` to integer `0..100` and constrained `githubProfileUrl` to `https://github.com/<valid-username>`; locked `GET /api/students` (and student `canViewGithub`), `GET /api/stats`, and `GET /api/activities` strictly to `req.user.course` (with 10s-TTL non-PII `baseStats` cache); enforced `pending` & unallotted checks on supervisor `DELETE /api/topics/:id` and `faculty.role === SUPERVISOR` on `POST /api/topics/direct`; added strict Zod validation, deduplication, and course/size isolation across group routes; clamped numeric pagination (`1..100`) while keeping `limit=all` for privileged UI views; mounted route-level `express.json({ limit: "25mb" })` on `POST /api/admin/import` after RBAC; removed password value & `username` fallback from admin reset responses; sanitized 500 error leaks across all routes (including allowlisted domain errors on conflict resolution).
+- [x] **Server Excel Formula Neutralization, Restrictive Backup Perms & SQL Dump Fixes (`storage-exports`)** — **COMPLETED**
+  - **Affected Files:** `server/db-storage.ts`
+  - **Resolution:** Added `sanitizeSpreadsheetCell()` / `sanitizeSpreadsheetRow()` across `generateExcelReport()` and all 8 worksheets of `generateUniversityExcelReport()`; enforced `0o700` dir / `0o600` file perms in `createFullBackupPackage()` and `createPreRestoreSnapshot()`; hardened `generateSqlDump()` (`SET standard_conforming_strings = on;`, NUL stripping, non-finite number & invalid Date guards, Drizzle `getTableColumns()` snake_case mapping); added `revokeUserSessions(userId, exceptSessionId?)`.
+- [x] **CLI Script Injection, PII Removal, `https://` GitHub URLs & CSS Sanitization (`scripts-client`)** — **COMPLETED**
+  - **Affected Files:** `scripts/{backup_schema,restore_schema,update_student_mobiles_from_excel,seed_test_data}.ts`, `client/src/components/github-badge.tsx`, `client/src/pages/settings.tsx`, `client/src/components/auth/github-profile-modal.tsx`, `client/src/components/ui/chart.tsx`
+  - **Resolution:** Replaced `execAsync` shell strings with `execFileAsync(..., { shell: false })` + `PGPASSWORD` env and path/symlink containment in `backup_schema.ts` & `restore_schema.ts`; removed hardcoded student PII/paths from `update_student_mobiles_from_excel.ts`; made `AccDet.txt` writing opt-in (`WRITE_SEED_CREDENTIALS_FILE=true`, `0o600`) in `seed_test_data.ts`; hardened `getSafeGithubUrl()` to `https:` + `github.com`/`www.github.com`; aligned `settings.tsx` password validation to `8..128`; hardened `ChartStyle` CSS identifier & color sanitization.
 
 ### v2.4.3 - Critical & High Security Patch (Completed)
 

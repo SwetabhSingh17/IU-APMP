@@ -103,13 +103,13 @@ async function runVerification() {
     { path: "/api/student-groups", expectedBlocked: true },
     { path: "/api/projects", expectedBlocked: true },
     { path: "/api/user", expectedBlocked: false },
-    { path: "/api/user/profile", expectedBlocked: false },
+    { path: "/api/user/profile", expectedBlocked: true },
     { path: "/api/user/change-password", expectedBlocked: false },
     { path: "/api/logout", expectedBlocked: false },
   ];
 
   for (const { path, expectedBlocked } of testPaths) {
-    const isAllowed = ["/api/user", "/api/user/profile", "/api/user/change-password", "/api/logout"].includes(path);
+    const isAllowed = ["/api/user", "/api/user/change-password", "/api/logout"].includes(path);
     const isBlocked = !isAllowed && path.startsWith("/api");
     assert(isBlocked === expectedBlocked, `Route '${path}' is correctly ${expectedBlocked ? "BLOCKED (403)" : "ALLOWED"}`);
   }
