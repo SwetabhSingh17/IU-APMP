@@ -25,6 +25,7 @@ This document outlines suggested architectural, security, and maintenance improv
   - [8. Extended Administrative Capabilities](#8-extended-administrative-capabilities)
   - [9. Frontend Polish](#9-frontend-polish)
 - [✅ Resolved Issues & Release Changelog](#resolved-issues--release-changelog)
+  - [v2.4.3 - Critical & High Security Patch (Completed)](#v243---critical--high-security-patch-completed)
   - [v2.4.2 - Material You UI Overhaul (Completed)](#v242---material-you-ui-overhaul-completed)
   - [v2.4.1 - Security Patch (Completed)](#v241---security-patch-completed)
   - [v2.4.0 - Completed & Verified](#v240---completed--verified)
@@ -58,19 +59,19 @@ This document outlines suggested architectural, security, and maintenance improv
 
 ### 🔴 Critical Priority
 
-*No open critical-priority issues currently tracked.* (Both Critical #1 and Critical #2 were resolved in [v2.4.1](#v241---security-patch-completed).)
+*No open critical-priority issues currently tracked.* All 5 critical `npm audit` vulnerabilities (`vite`, `proxy-addr`, `cross-spawn`, `shell-quote`, `form-data`) and `start-network.sh` dev-server exposure were resolved in [v2.4.3](#v243---critical--high-security-patch-completed).
 
 ---
 
 ### 🟠 High Priority
 
-- [ ] **Known Vulnerable Dependencies (incl. `xlsx@0.18.5`)** *(Partial — unused `axios` import removed in v2.4.1)* — `package.json:82,92,109-112,142`, `package-lock.json`, `server/services/supervisor-onboarding-parser.ts:1,35`, `server/services/topic-onboarding-parser.ts:1,30`, `client/src/pages/track-progress.tsx:65` — **OPEN (PARTIAL)**
-  - **Issue:** `npm audit --json` reports vulnerabilities including `vite`, `proxy-addr` (via `express`), `shell-quote`, `xlsx@0.18.5` (Prototype Pollution `GHSA-4r6h-8v6p-xvw6` / CVE-2023-30533 & ReDoS `GHSA-5pgg-2g8v-p4x9` / CVE-2024-22363, no npm fix available), `ws`, `multer`, `zod`, and `unzipper`. *(The unused undeclared `axios` import in `client/src/pages/track-progress.tsx` was removed in v2.4.1.)*
-  - **Fix:** Upgrade `vite` (`>=6.4.6`), `ws` (`>=8.23.0`), `multer` (`>=2.5.0`), `express`/transitive `proxy-addr`, and `zod`; replace `xlsx` with `exceljs` across server parsers and `track-progress.tsx:65`.
+- [ ] **Remaining 6 High `npm audit` Vulnerabilities (`xlsx@0.18.5`, `unzipper`, `picomatch`, `zod`)** *(Partial — reduced from 56 total / 5 critical / 29 high → 22 total / 0 critical / 6 high; client `xlsx` migrated to `exceljs` in v2.4.3)* — `package.json`, `package-lock.json`, `server/services/supervisor-onboarding-parser.ts`, `server/services/topic-onboarding-parser.ts` — **OPEN (PARTIAL)**
+  - **Issue:** Remaining production highs (`npm audit --omit=dev` = 16 total: 0 critical, 6 high, 8 moderate, 2 low) require either replacing legacy `.xls` BIFF8 parsing (`xlsx@0.18.5`, no npm fix), a semver-major `zod` `3 → 4` migration (`drizzle-zod` + `zod-validation-error` + schemas), `exceljs` upstream replacing `unzipper <=0.12.4`, or `tailwindcss@3` replacing `picomatch <=2.3.1`.
+  - **Fix:** Deprecate binary `.xls` uploads (or isolate conversion) to uninstall `xlsx`, and schedule a dedicated `zod@4` migration.
 
-- [ ] **Committed Secrets in Tracked `winenv` & Credential Rotation** *(Partial — `getSessionSecret()` and `ADMIN_INITIAL_PASSWORD` hardening landed in v2.4.1)* — `winenv:1-16`, `.env.example:33`, `start_server.bat:25-37`, `shared/schema.ts:66` — **OPEN (PARTIAL)**
-  - **Issue:** `winenv` (`winenv:1-16`) is still tracked in Git with a static `SESSION_SECRET` and `DB_PASSWORD=root123`. *(In v2.4.1, `getSessionSecret()` rejects placeholders and `< 32`-char secrets in production, and `initializeDefaultUser()` reads `ADMIN_INITIAL_PASSWORD` from the environment with a prominent warning if unset.)*
-  - **Fix:** Remove `winenv` from Git (`git rm --cached winenv`), add it to `.gitignore`, rotate exposed credentials, and consider defaulting `forcePasswordReset: true` on newly seeded admin accounts.
+- [ ] **Credential Rotation & Git History Scrub for Untracked `winenv` & `AccDet.txt`** *(Partial — both files removed from Git tracking and `winenv` added to `.gitignore` in v2.4.3)* — `winenv`, `AccDet.txt`, `.gitignore` — **OPEN (PARTIAL)**
+  - **Issue:** Previously committed `DB_PASSWORD`, `SESSION_SECRET`, and 18 seeded account passwords remain in historical Git commits until rotated and scrubbed.
+  - **Fix:** Rotate exposed credentials in deployed environments and scrub Git history if the repository is public.
 
 ---
 
@@ -108,9 +109,21 @@ This document outlines suggested architectural, security, and maintenance improv
   - **Issue:** `LocalStrategy` / `POST /api/login` (`server/auth.ts:147-156,253-263`) expose distinct `code` values (`"USER_NOT_FOUND"` vs `"INVALID_PASSWORD"` vs `"ACCOUNT_DEACTIVATED"`) on 401 and return raw `err.message` on 500. Route catch blocks across `admin.ts`, `groups.ts`, `topics.ts`, and `projects.ts` return raw `error.message` to clients, and `server/index.ts` lacks a global Express error handler `(err, req, res, next)` (risking stack-trace leakage in `NODE_ENV=development`).
   - **Fix:** Return a uniform 401 code/message on failed logins, return generic 500 messages while logging details server-side, and mount a centralized Express error handler in `server/index.ts`.
 
-- [ ] **Unencrypted Sensitive Backups & Snapshots Written to Disk with Default Permissions** — `server/db-storage.ts:2628-2684,2752-2806,2845-2856` — **OPEN**
-  - **Issue:** `exportData()` (`lines 2628-2684`), `createFullBackupPackage()` (`lines 2752-2806`), and `createPreRestoreSnapshot()` (`lines 2845-2856`) write full database dumps (including `users` scrypt `password` hashes, `email`, `mobile`, `enrollmentNumber`) as plaintext `.zip`/`.json` files in `database/backups/` via `fs.writeFile` without encryption or `mode: 0o600`.
+- [ ] **Unencrypted Sensitive Backups & Snapshots Written to Disk with Default Permissions** — `server/db-storage.ts:2756,2880-2926,2973-2982` — **OPEN**
+  - **Issue:** `exportData()` (`line 2756`), `createFullBackupPackage()` (`lines 2880-2926`), and `createPreRestoreSnapshot()` (`lines 2973-2982`) write full database dumps (including `users` scrypt `password` hashes, `email`, `mobile`, `enrollmentNumber`) as plaintext `.zip`/`.json` files in `database/backups/` via `fs.writeFile` without encryption or `mode: 0o600`.
   - **Fix:** Write backup artifacts with restrictive permissions (`mode: 0o600`), encrypt sensitive backups at rest (or redact secrets where not required for recovery), and enforce backup retention/cleanup.
+
+- [ ] **Legacy `POST /auth/logout` Ignores Errors & Leaves Session Row Intact** — `server/routes/auth.ts:27-32` — **OPEN**
+  - **Issue:** `POST /auth/logout` ignores `req.logout` errors, returns `200`, and does not call `req.session.destroy()`.
+  - **Fix:** Destroy the PostgreSQL session, clear `connect.sid`, and handle errors uniformly (or retire the legacy `/auth/*` surface once scripts use `/api/*`).
+
+- [ ] **Full-Table In-Memory Loads on `GET /api/stats` (Resource Exhaustion Risk)** — `server/routes/stats.ts:15-17` — **OPEN**
+  - **Issue:** Every authenticated caller (including students) triggers `getAllProjects()`, `getAllTopics()`, and `getAllUsers()` into memory before filtering.
+  - **Fix:** Replace full-table scans with role-scoped SQL aggregate queries and/or short-TTL caching.
+
+- [ ] **`dangerouslySetInnerHTML` in Chart Wrapper (Low / Informational)** — `client/src/components/ui/chart.tsx:79` — **INFO**
+  - **Issue:** Standard shadcn Recharts helper injects `<style>` CSS variables via `dangerouslySetInnerHTML`. Currently safe with static config keys, but must never accept untrusted user-supplied keys/colors.
+  - **Note:** Verified `sql.raw` usages in `server/db-storage.ts:2958,3215,3422` use strictly hardcoded table allowlists (no SQL injection).
 
 - [ ] **Shell Command Injection & Output Path Traversal in Local DB CLI Scripts** — `scripts/backup_schema.ts:12,35-55`, `scripts/restore_schema.ts:12,53-67` — **OPEN**
   - **Issue:** `createBackup` (`scripts/backup_schema.ts:12,35-55`) and `restoreDatabase` (`scripts/restore_schema.ts:12,53-67`) concatenate CLI arguments (`--output=`, positional `backupFile`) and env vars (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME`) into shell command strings passed to `child_process.exec` (`execAsync`), and `backup_schema.ts` joins `--output=` into `backupsDir` without path traversal containment checks.
@@ -226,6 +239,17 @@ This document outlines suggested architectural, security, and maintenance improv
 ---
 
 ## ✅ Resolved Issues & Release Changelog
+
+### v2.4.3 - Critical & High Security Patch (Completed)
+
+- [x] **All 5 Critical `npm audit` Vulnerabilities, `drizzle-orm` High SQLi Fix & `start-network.sh` Production Mode** — **COMPLETED**
+  - **Affected Files:** `package.json`, `package-lock.json`, `start-network.sh`
+  - **Resolution:** Ran non-breaking `npm audit fix` and upgraded `drizzle-orm` to `0.45.4` (`vite@6.4.6`, `express@4.22.3`, `ws@8.23.4`, `multer@2.5.0`), slashing advisories from `56` (`5 critical`) to `22` (`0 critical`, `6 high`). Hardened `start-network.sh` to build and run in `NODE_ENV=production`.
+- [x] **Strict Scrypt-Only `comparePasswords()`, Untracked Secrets (`winenv`/`AccDet.txt`) & Client `xlsx` → `exceljs` Migration** — **COMPLETED**
+  - **Affected Files:** `server/auth.ts`, `scripts/verify_password_reset_and_login.ts`, `.gitignore`, `client/src/pages/track-progress.tsx`
+  - **Resolution:** Removed legacy plaintext fallback and auto-upgrade branch in `server/auth.ts` (strictly rejecting non-scrypt values), updated `verify_password_reset_and_login.ts` to assert rejection, untracked `winenv` and `AccDet.txt` (`git rm --cached`, added `winenv` to `.gitignore`), and replaced `xlsx` in `track-progress.tsx` with `exceljs` + leading formula neutralization (`[=+\-@\t\r]`).
+
+---
 
 ### v2.4.2 - Material You UI Overhaul (Completed)
 

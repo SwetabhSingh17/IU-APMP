@@ -88,18 +88,8 @@ export async function comparePasswords(supplied: string, stored: string): Promis
     }
   }
 
-  // Fallback for legacy unhashed plaintext passwords in database (timing-safe comparison)
-  try {
-    const storedBuf = Buffer.from(stored, "utf8");
-    const suppliedBuf = Buffer.from(supplied, "utf8");
-    if (storedBuf.length !== suppliedBuf.length) {
-      return false;
-    }
-    return timingSafeEqual(storedBuf, suppliedBuf);
-  } catch (err) {
-    console.error("Error evaluating plaintext password match:", err);
-    return false;
-  }
+  // Reject non-scrypt stored values — plaintext password fallback is disabled for security.
+  return false;
 }
 
 // Role-based authorization middleware
@@ -174,16 +164,6 @@ export function setupAuth(app: Express, storage: DBStorage) {
         const isMatch = await comparePasswords(password, user.password);
         if (!isMatch) {
           return done(null, false, { message: "Invalid username or password", code: "INVALID_PASSWORD" } as any);
-        }
-
-        // Automatic security upgrade: If user password was unhashed / plaintext, transparently rehash it
-        if (!user.password.includes(".")) {
-          try {
-            const upgradedHash = await hashPassword(password);
-            await storage.updateUser(user.id, { password: upgradedHash });
-          } catch (upgradeErr) {
-            console.error("Failed to automatically upgrade unhashed password:", upgradeErr);
-          }
         }
 
         return done(null, user);

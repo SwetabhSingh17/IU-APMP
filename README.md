@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.4.2-blue.svg" alt="Version 2.4.2" />
+  <img src="https://img.shields.io/badge/version-2.4.3-blue.svg" alt="Version 2.4.3" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/React_18-61DAFB?logo=react&logoColor=black" alt="React" />
   <img src="https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white" alt="Vite" />
@@ -34,7 +34,7 @@
 - [👥 User Roles](#user-roles)
 - [🤝 Contributing](#contributing)
 - [📄 License](#license)
-- [🤖 AI Context & Future Fixes](#ai-context--future-fixes)
+- [🤖 AI Context, Memory & File Purpose Index](#ai-context--future-fixes)
 
 ---
 
@@ -75,7 +75,7 @@
 - **High-Fidelity Topological Restore Engine** — Restores the portal replicating original state exactly in strict foreign key dependency order with atomic transaction protection (`db.transaction`), PostgreSQL sequence synchronization (`setval`), session retention, and automatic pre-restore safety snapshots.
 - **Official Multi-Page University Excel Report (.xlsx)** — Generates an official 8-sheet master workbook (Overview KPIs, Student Details with natural TeamID cohort ordering and vertically merged team cells, Faculty Supervisors sorted in natural alphanumeric order by EmpID with sequential numbering, Project Teams, Topics Catalog, Student Allocations, Assessments & Marks, Milestones & Deadlines) for departmental and university administrative use.
 - **System Management Console Upgrade** — Interactive console with pre-flight file inspection (badges, timestamp, record count previews), live progress bar, stage indicator, event logs, and in-dialog error diagnosis.
-- **Security Hardened (v2.4.1)** — Helmet HTTP headers, rate-limited auth endpoints (incl. `/auth/login`), server-side registration gate (`ALLOW_SELF_REGISTRATION`), strict scrypt verification, password/PII stripping (`sanitizeUser`), IDOR/invite guards, WebSocket Origin & user-status checks, explicit cookie flags (`COOKIE_SECURE`), proxy trust flag (`TRUST_PROXY`), password-confirmed backup imports with ZIP/Excel bounds, and verified PostgreSQL TLS (`DB_SSL`/`DB_SSL_CA`).
+- **Security Hardened (v2.4.2; see [SECURITY.md](./SECURITY.md) & [Fixes_required.md](./Fixes_required.md))** — Helmet HTTP headers, rate-limited auth endpoints (incl. `/auth/login`), server-side registration gate (`ALLOW_SELF_REGISTRATION`), scrypt hashing, password/PII stripping (`sanitizeUser`), IDOR/invite guards, WebSocket Origin & user-status checks, explicit cookie flags (`COOKIE_SECURE`), proxy trust flag (`TRUST_PROXY`), password-confirmed backup imports with ZIP/Excel bounds, and verified PostgreSQL TLS (`DB_SSL`/`DB_SSL_CA`). *(Active audit findings tracked openly in `Fixes_required.md`.)*
 - **Error Resilient** — Global React Error Boundaries with graceful fallback UI and standardized machine-readable API error codes.
 - **Material You (Material Design 3) UI System (v2.4.2)** — Purple/Violet seed (`#6750A4`) light and derived dark tonal palettes with Roboto typography, atmospheric `blur-3xl` organic background shapes, pill-shaped buttons, tabs, text inputs, dropdown triggers, and dedicated `<SearchBar />` component (`client/src/components/ui/search-bar.tsx`), equal-height aligned card grids on System Management and Settings, show/hide password toggles, progressive elevation transitions, and `prefers-reduced-motion` support.
 - **Dark/Light Theme** — System-aware with manual toggle.
@@ -344,6 +344,13 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 ---
 
 ## 🤖 AI Context & Future Fixes
+
+- **[memory.md](./memory.md)** — Token-saving high-density project memory snapshot (always synced with [VERSION.md](./VERSION.md)).
+- **[file.purpose.md](./file.purpose.md)** — Complete file-by-file directory index (`Folder Name > File Name > What it does`) covering all 218 repository files.
+- **[AI_CONTEXT.md](./AI_CONTEXT.md)** — Extended architectural context, workflows, schema, and RBAC details.
+- **[VERSION.md](./VERSION.md)** — Complete version history and release changelog.
+- **[Fixes_required.md](./Fixes_required.md)** — Live security audit findings (`2026-12-21`), prioritized backlog, and resolved changelog.
+- **[SECURITY.md](./SECURITY.md)** — Security policy, protections, known open findings, and vulnerability reporting.
 
 - **AI Context**: A dedicated context file (`AI_CONTEXT.md`) provides LLMs and AI assistants with a comprehensive overview of the architecture, stack, and workflows.
 - **Fixes Required**: A list of architectural, security, and maintenance suggestions is maintained in `Fixes_required.md`. Contributors can refer to it for planned refactoring.

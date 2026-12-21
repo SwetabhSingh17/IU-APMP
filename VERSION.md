@@ -1,7 +1,12 @@
 # Version History
 
+> **Linked Context & Memory:** [memory.md](./memory.md) | **File Directory Index:** [file.purpose.md](./file.purpose.md) | **Security Audit:** [Fixes_required.md](./Fixes_required.md)
+>
+> **Mandatory Sync Rule:** Whenever a new version or changelog entry is added to `VERSION.md`, update [memory.md](./memory.md) (header version, date, affected sections, and Version Sync Log) and [file.purpose.md](./file.purpose.md) (if any files were added/renamed/removed) in the **same commit**.
+
 ## 📋 Table of Contents
-- [Version 2.4.2 (Current)](#version-242-current)
+- [Version 2.4.3 (Current)](#version-243-current)
+- [Version 2.4.2](#version-242)
 - [Version 2.4.1](#version-241)
 - [Version 2.4.0](#version-240)
 - [Version 2.3.3](#version-233)
@@ -40,7 +45,21 @@
 
 ---
 
-## Version 2.4.2 (Current)
+## Version 2.4.3 (Current)
+### Critical & High Security Patch (2026-12-21)
+1. **Zero Critical Dependency Vulnerabilities (`56` → `22` total; `5 critical` → `0`)** —
+   - Ran non-breaking `npm audit fix` and upgraded `drizzle-orm` `0.41.0` → `0.45.4` (compatible with `drizzle-zod@0.7.0`), resolving all 5 critical advisories: `vite` (`6.2.6` → `6.4.6`, `GHSA-p4f5-76q4-ffq7`), `express` (`4.22.3` / `proxy-addr`, `GHSA-jqcg-44mw-7w3h`), `cross-spawn`, `shell-quote`, and `form-data`, plus direct highs `ws` (`8.23.4`), `multer` (`2.5.0`), and `drizzle-orm` (`GHSA-gpj5-g38j-94v9`).
+   - Production audit (`npm audit --omit=dev`) reduced to `16` remaining (`0 critical`, `6 high`, `8 moderate`, `2 low`) — remaining highs are `xlsx@0.18.5` (legacy `.xls` server parser only; no fix), `unzipper`/`exceljs` (downgrade trap), `picomatch` (`tailwindcss@3`), and `zod` (`3 → 4` semver major).
+2. **Network Launcher, Credential Tracking & Strict Scrypt Auth** —
+   - Hardened `start-network.sh` (`set -euo pipefail`, `NODE_ENV=production`, `npm run build && exec npm run start`) so Vite dev server is never exposed on `0.0.0.0:3000`.
+   - Untracked `winenv` and `AccDet.txt` from Git (`git rm --cached`) and added `winenv` to `.gitignore` (`AccDet.txt` was already ignored). Local copies remain intact; rotate exposed credentials and scrub Git history if public.
+   - Removed the legacy plaintext password fallback and auto-upgrade branch in `server/auth.ts` (`comparePasswords()` now strictly rejects non-`SCRYPT_HASH_PATTERN` values with `false`), and updated `scripts/verify_password_reset_and_login.ts` accordingly.
+3. **Frontend `xlsx` Removal & Formula Injection Neutralization** —
+   - Replaced dynamic `xlsx` import in `client/src/pages/track-progress.tsx` with `exceljs` and added leading-character formula neutralization (`[=+\-@\t\r]`).
+
+---
+
+## Version 2.4.2
 ### Material You (Material Design 3) UI Overhaul (2026-12-19)
 1. **Material You (MD3) Design Tokens, Typography & Dark Mode** —
    - Replaced `DM Sans` / `Plus Jakarta Sans` with **Roboto** (`400`, `500`, `700`) in `client/index.html` and `tailwind.config.ts`.
@@ -62,7 +81,7 @@
 ### Security Hardening Patch (2026-12-19)
 1. **Authentication, Registration Gate & Session Security** —
    - **Server-Side Registration Gate & Mass-Assignment Fix** (`server/auth.ts`, `client/src/pages/auth-page.tsx`): Gated `POST /api/register` behind `ALLOW_SELF_REGISTRATION === "true"` (returns `403` otherwise), validated bodies with a strict Zod allowlist, forced `role: UserRole.STUDENT`, and removed registration form inputs when disabled.
-   - **Strict Scrypt `comparePasswords()` Verification** (`server/auth.ts`): Matched `SCRYPT_HASH_PATTERN` values run `scrypt` + `timingSafeEqual` and return immediately with zero plaintext fallback; legacy non-hash values compare UTF-8 buffers with `timingSafeEqual`.
+   - **Scrypt `comparePasswords()` Verification** (`server/auth.ts`): Matched `SCRYPT_HASH_PATTERN` values run `scrypt` + `timingSafeEqual` and return immediately; legacy non-hash values still fall back to UTF-8 `timingSafeEqual` (open audit item in `Fixes_required.md`).
    - **Rate Limiting, Proxy Trust & Cookie Flags** (`server/auth.ts`, `server/routes/auth.ts`): Applied `authLimiter` to `POST /auth/login`, gated `app.set("trust proxy", 1)` on `TRUST_PROXY === "1"`, and explicitly set `httpOnly: true`, `sameSite: "lax"`, and `secure: process.env.COOKIE_SECURE === "true"` on session cookies.
    - **WebSocket CSWSH & User-Status Checks** (`server/websocket.ts`): Added `verifyClient` comparing `Origin` host to `Host` (allowing absent `Origin` for non-browser clients) and loaded `storage.getUser(userId)` during handshake to reject missing, `isDeleted`, or `forcePasswordReset` accounts with code `1008`.
    - **Production Session Secret & Initial Admin Password** (`server/auth.ts`, `server/db-storage.ts`): `getSessionSecret()` rejects placeholder secrets and secrets `< 32` characters in production. `initializeDefaultUser()` reads `ADMIN_INITIAL_PASSWORD` from the environment (logging a prominent warning when falling back to the legacy default). *(Partial — tracked `winenv` removal and credential rotation remain open.)*

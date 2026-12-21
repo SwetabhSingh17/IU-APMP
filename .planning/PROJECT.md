@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Integral University Academic Project Management Portal (IU-APMP v2.4.1) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
+Integral University Academic Project Management Portal (IU-APMP v2.4.2) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
 
 ## Core Value
 
@@ -38,11 +38,12 @@ Streamline and govern the academic project lifecycle with strict course isolatio
 - ✓ **SECURITY-SCHEMA-PARITY**: Evaluation/topic modal alignment, backup `user_notification_preferences` parity, production `SESSION_SECRET` enforcement, advisory topic locking, and path param validation — validated (v2.3.3)
 - ✓ **STUDENT-GITHUB-PROFILES**: Departmental GitHub onboarding modal, Settings editor (`PATCH /api/user/github-profile`), clickable `<GitHubBadge />` links across portals, and supervisor-scoped visibility (`getSupervisedStudentIds`) — validated (v2.4.0)
 - ✓ **ROLE-DASHBOARDS**: Role-tailored live widgets (`/api/stats`, scoped `/api/activities`) for Admin, Coordinator, Supervisor, and Student + picked-first supervisor topic sorting + scrollable macOS/Safari user modals — validated (v2.4.0)
-- ✓ **SECURITY-PATCH-241**: Server-side registration gate, strict scrypt verification, `sanitizeUser` PII stripping, supervisor IDOR scoping, transactional group invites, Coordinator escalation guards, password-confirmed backup imports with ZIP/Excel bounds, WebSocket Origin/status checks, explicit cookie flags, conditional `trust proxy`, `ADMIN_INITIAL_PASSWORD` override, and verified PostgreSQL TLS — validated (v2.4.1)
+- ✓ **SECURITY-PATCH-241**: Server-side registration gate, scrypt verification, `sanitizeUser` PII stripping, supervisor IDOR scoping, transactional group invites, Coordinator escalation guards, password-confirmed backup imports with ZIP/Excel bounds, WebSocket Origin/status checks, explicit cookie flags, conditional `trust proxy`, `ADMIN_INITIAL_PASSWORD` override, and verified PostgreSQL TLS — validated (v2.4.1)
+- ✓ **MATERIAL-YOU-UI**: Full Material You (MD3) design system overhaul (`#6750A4` light/dark palettes, Roboto typography, pill inputs & `<SearchBar />`, System Management 2×2 grid, Settings redesign, app-wide alignment) — validated (v2.4.2)
 
 ### Future Goals (Next Milestones)
 
-- [ ] **SERVER-SEC-REG**: Enforce server-side registration closure toggle in `/api/register` matching the client-side overlay — from Fixes_required.md
+- [ ] **SECURITY-AUDIT-2026-12**: Remediate 5 critical / 29 high `npm audit` findings (`vite`, `proxy-addr`, `xlsx` → `exceljs`), remove tracked `winenv`/`AccDet.txt` & PII scripts, drop plaintext fallback in `comparePasswords()`, tighten CSP/error handling, fix `/api/students` PII scope & `DELETE /api/topics/:id`, and replace `execAsync` in CLI scripts — from Fixes_required.md
 - [ ] **INPUT-SANITIZATION**: Add server-side HTML/XSS sanitization on user-submitted text fields (topic descriptions, feedback) — from Fixes_required.md
 - [ ] **CONTROLLER-MODULARITY**: Extract business logic from Express route handlers into domain services for clean SOLID separation of concerns — from Fixes_required.md
 
@@ -92,4 +93,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-19 for v2.4.1 security patch release*
+*Last updated: 2026-12-21 for v2.4.2 security audit & documentation sync (see `memory.md` and `file.purpose.md`)*

@@ -7,11 +7,12 @@ This document outlines the security policies, supported versions, protective mea
 ## 📋 Table of Contents
 
 - [Supported Versions](#supported-versions)
-- [Security Posture (v2.4.1)](#security-posture-v241)
+- [Security Posture (v2.4.2)](#security-posture-v242)
   - [Authentication & Cryptography](#authentication--cryptography)
   - [Access Control & Authorization](#access-control--authorization)
   - [Network & Infrastructure Security](#network--infrastructure-security)
   - [Data Protection & Account Retention](#data-protection--account-retention)
+- [Known Open Security Findings (Audit 2026-12-21)](#known-open-security-findings-audit-2026-12-21)
 - [Reporting a Vulnerability](#reporting-a-vulnerability)
 
 ---
@@ -22,20 +23,20 @@ Currently, the following versions of this project are actively supported with se
 
 | Version | Supported | Notes |
 |:---|:---:|:---|
-| **v2.x** | ✅ | Actively supported (Current production release: v2.4.1) |
+| **v2.x** | ✅ | Actively supported (Current release: v2.4.3) |
 | **v1.9.x** | ✅ | Critical security maintenance |
 | **v1.8.x** | ✅ | Legacy security maintenance |
 | **< v1.8** | ❌ | Unsupported; please upgrade to v2.x |
 
 ---
 
-## Security Posture (v2.4.1)
+## Security Posture (v2.4.3)
 
 IU-APMP ships with the following protections in place:
 
 ### Authentication & Cryptography
 - **Authentication & Cryptography** — Passport.js local strategy with scrypt password hashing; PostgreSQL-backed sessions (`connect-pg-simple`) with a 15-minute rolling inactivity expiry.
-- **Strict Scrypt Verification & Password Migration** — Automatic detection of legacy plaintext records upon login, upgrading them to salted scrypt hashes in-place with zero user friction. `comparePasswords()` (`server/auth.ts`) strictly evaluates `SCRYPT_HASH_PATTERN` values with `scrypt` + `timingSafeEqual` and no plaintext fallback; non-hash legacy checks also use `timingSafeEqual`.
+- **Strict Scrypt-Only Verification** — `comparePasswords()` (`server/auth.ts`) strictly evaluates `SCRYPT_HASH_PATTERN` values using `scrypt` + `timingSafeEqual` and rejects any non-scrypt string (`return false`) with zero plaintext fallback.
 - **Server-Side Registration Gate** — `POST /api/register` is gated behind `ALLOW_SELF_REGISTRATION === "true"` (returning `403` otherwise), validated with a strict Zod allowlist, and forces `role: UserRole.STUDENT`; the client hides registration inputs when closed.
 - **Session Secret & Initial Admin Password Hardening** — `getSessionSecret()` rejects known placeholders and secrets shorter than 32 characters in production. `initializeDefaultUser()` supports `ADMIN_INITIAL_PASSWORD` override and logs a warning if using the fallback default.
 - **Default Password Reset with Strict RBAC Protection** — One-click password reset endpoint (`POST /api/admin/users/:id/reset-password`) sets credentials to official identifiers (students: enrollment number, supervisors: employee ID) and flags `forcePasswordReset: true`. Coordinators are strictly forbidden from modifying or resetting Admin/Coordinator accounts (`FORBIDDEN_TARGET_STAFF`), and all staff resets trigger instant audit notifications to Administrators.
@@ -65,12 +66,21 @@ IU-APMP ships with the following protections in place:
 
 ---
 
+## Known Open Security Findings (Audit 2026-12-21, Post-v2.4.3)
+
+After the **v2.4.3** patch (which cleared all 5 critical advisories, untracked `winenv`/`AccDet.txt`, hardened `start-network.sh`, removed the plaintext password fallback, and migrated client Excel exports to `exceljs` with formula neutralization), the following open items remain tracked in [Fixes_required.md](./Fixes_required.md):
+- **Dependencies (`npm audit`):** `22` total (`0 critical`, `6 high`, `14 moderate`, `2 low`; `16` in prod deps). Remaining highs: `xlsx@0.18.5` (legacy server `.xls` parsers only; no npm fix), `unzipper`/`exceljs` (transitive downgrade trap), `picomatch` (`tailwindcss@3`), and `zod` (`3 → 4` major migration).
+- **Credential Rotation & PII:** Rotate credentials formerly committed in `winenv` / `AccDet.txt`, scrub Git history if public, and remove hardcoded student PII/paths from `scripts/update_student_mobiles_from_excel.ts`.
+- **Medium / Low Code Items:** `forcePasswordReset` allowing `/api/user/profile`, missing `isDeleted` check in `deserializeUser`, login error-code enumeration, missing session rotation on password change, legacy `/auth/logout` session leak, student-to-student GitHub PII leak on `GET /api/students`, supervisor delete checks on `DELETE /api/topics/:id`, `contentSecurityPolicy: false`, `crossOriginResourcePolicy: "cross-origin"`, `25mb` global JSON limit, missing global Express error handler, server-side Excel formula injection, unencrypted plaintext backups, `GET /api/stats` in-memory loads, and shell command injection in `scripts/backup_schema.ts` / `scripts/restore_schema.ts`.
+
+---
+
 ## Reporting a Vulnerability
 
 We take the security of our project seriously. If you discover a security vulnerability, please follow these steps:
 
 1. **Do not open a public issue.** This ensures the vulnerability is not exploited before a patch is available.
-2. Please report the vulnerability privately by emailing us at `security@example.com` or by opening a Draft Security Advisory on GitHub.
+2. Report the vulnerability privately by opening a **Draft Security Advisory** on GitHub (`https://github.com/SwetabhSingh17/IU-APMP/security/advisories`).
 3. Provide a clear description of the vulnerability, including steps to reproduce it and the potential impact.
 
 We will strive to acknowledge your report within 48 hours, and will provide an expected timeline for a fix and a coordinated release. Thank you for helping keep this project safe!

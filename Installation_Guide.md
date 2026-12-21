@@ -51,7 +51,7 @@ If you are on a Windows Server (which lacks the Microsoft Store for automated in
 1. Go to **nodejs.org** and install Node.js.
 2. Go to **postgresql.org** and install PostgreSQL (version 15 or 16).
    > [!IMPORTANT]
-   > When it asks for a password during setup, set it to `root123`.
+   > Choose a strong PostgreSQL password during setup and put the exact same password in your `.env` file (`DATABASE_URL` / `DB_PASSWORD`). *(Avoid using weak defaults like `root123` on shared or networked machines.)*
 3. Open the **Command Prompt** (type `cmd` in your Windows search bar, right-click and "Run as Administrator").
 4. Navigate to your project folder (e.g. your Downloads folder):
    ```cmd

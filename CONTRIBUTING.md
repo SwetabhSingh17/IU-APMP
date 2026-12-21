@@ -74,7 +74,12 @@ If you prefer to set up manually:
    git commit -m "feat: add student notification preferences"
    ```
 
-5. **Push and open a Pull Request against `main`.**
+5. **Keep Documentation & Memory in Sync:**
+   - Whenever updating [VERSION.md](./VERSION.md), also update [memory.md](./memory.md) (Current Version, Last Synced, affected sections, and Version Sync Log) in the same commit.
+   - Whenever adding, renaming, or removing files, update [file.purpose.md](./file.purpose.md).
+   - Keep [Fixes_required.md](./Fixes_required.md) and [SECURITY.md](./SECURITY.md) accurate when changing security controls.
+
+6. **Push and open a Pull Request against `main`.**
 
 ---
 

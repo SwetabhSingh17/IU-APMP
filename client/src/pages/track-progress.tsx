@@ -61,12 +61,43 @@ export default function TrackProgress() {
       return res.json();
     },
     onSuccess: async (result) => {
-      // Dynamically load xlsx only when needed to avoid 283KB in the page bundle
-      const XLSX = await import('xlsx');
-      const ws = XLSX.utils.json_to_sheet(result.data);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Projects Report");
-      XLSX.writeFile(wb, `project-report-${new Date().toISOString().split('T')[0]}.xlsx`);
+      const sanitizeCell = (val: unknown) => {
+        if (typeof val === "string" && /^[=+\-@\t\r]/.test(val)) {
+          return `'${val}`;
+        }
+        return val ?? "";
+      };
+
+      const rows: Record<string, unknown>[] = Array.isArray(result?.data) ? result.data : [];
+      const ExcelJS = (await import("exceljs")).default;
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet("Projects Report");
+
+      if (rows.length > 0) {
+        const headers = Object.keys(rows[0]);
+        ws.columns = headers.map((header) => ({ header, key: header, width: 22 }));
+        ws.getRow(1).font = { bold: true };
+        for (const row of rows) {
+          const safeRow: Record<string, unknown> = {};
+          for (const key of headers) {
+            safeRow[key] = sanitizeCell(row[key]);
+          }
+          ws.addRow(safeRow);
+        }
+      }
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `project-report-${new Date().toISOString().split("T")[0]}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
 
       toast({
         title: "Export Successful",

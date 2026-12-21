@@ -85,22 +85,22 @@ async function runPasswordVerification() {
     didThrow = true;
   }
   assert(!didThrow, "comparePasswords does NOT throw an error when evaluating plaintext");
-  assert(compareResult === true, "comparePasswords successfully matches plaintext password");
+  assert(compareResult === false, "comparePasswords strictly REJECTS unhashed plaintext passwords");
 
   // Verify comparePasswords rejects wrong password against plaintext
   const wrongCompare = await comparePasswords("WrongAttempt", studentWithPlaintext!.password);
   assert(wrongCompare === false, "comparePasswords rejects incorrect password against plaintext");
 
-  // Auto-upgrade simulation (as performed by LocalStrategy)
+  // Explicit offline rehash migration test
   if (!studentWithPlaintext!.password.includes(".")) {
     const upgradedHash = await hashPassword(plaintextLegacy);
     await storage.updateUser(student.id, { password: upgradedHash });
   }
 
   const upgradedStudent = await storage.getUser(student.id);
-  assert(upgradedStudent?.password.includes(".") === true, "Student password has been automatically upgraded to scrypt hash in DB");
+  assert(upgradedStudent?.password.includes(".") === true, "Student password has been migrated to scrypt hash in DB");
   const isUpgradedValid = await comparePasswords(plaintextLegacy, upgradedStudent!.password);
-  assert(isUpgradedValid === true, "Upgraded hashed password authenticates correctly with original password");
+  assert(isUpgradedValid === true, "Migrated hashed password authenticates correctly with original password");
 
   // -------------------------------------------------------------
   // TEST 3: Edge Case and Corrupted Password Handling
