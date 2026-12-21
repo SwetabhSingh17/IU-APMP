@@ -9,11 +9,12 @@ import {
   IEnrollmentConflict, IEnrollmentConflictStudent,
   ISupervisorConflict,
   userNotificationPreferences, IUserNotificationPreferences,
+  sessions,
   normalizeGithubProfile
 } from "@shared/schema";
 import { db } from "./db";
 import { notifyUser, disconnectAllClients } from "./websocket";
-import { eq, and, or, asc, desc, sql, inArray, not, ne, aliasedTable, SQL, like, isNotNull } from "drizzle-orm";
+import { eq, and, or, asc, desc, sql, inArray, not, ne, aliasedTable, SQL, like, isNotNull, getTableColumns } from "drizzle-orm";
 import connectPg from "connect-pg-simple";
 import session from "express-session";
 import { pool } from "./db";
@@ -37,6 +38,23 @@ function stripSensitiveUserFields<T>(u: T): T {
   if (!u || typeof u !== "object") return u;
   const { password: _password, ...safe } = u as any;
   return safe as T;
+}
+
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
+function sanitizeSpreadsheetCell<T>(value: T): T {
+  if (typeof value === "string" && FORMULA_PREFIX_RE.test(value)) {
+    return `'${value}` as unknown as T;
+  }
+  return value;
+}
+
+function sanitizeSpreadsheetRow<T extends Record<string, any>>(row: T): T {
+  const sanitized: Record<string, any> = {};
+  for (const [key, value] of Object.entries(row)) {
+    sanitized[key] = sanitizeSpreadsheetCell(value);
+  }
+  return sanitized as T;
 }
 
 async function hashPassword(password: string) {
@@ -101,6 +119,19 @@ export class DBStorage {
   async getUser(id: number): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user as User | undefined;
+  }
+
+  async revokeUserSessions(userId: number, exceptSessionId?: string): Promise<number> {
+    const userIdText = String(userId);
+    const conditions = [sql`(${sessions.sess}->'passport'->>'user') = ${userIdText}`];
+    if (exceptSessionId) {
+      conditions.push(ne(sessions.sid, exceptSessionId));
+    }
+    const deleted = await db
+      .delete(sessions)
+      .where(and(...conditions))
+      .returning({ sid: sessions.sid });
+    return deleted.length;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
@@ -2812,38 +2843,70 @@ export class DBStorage {
   }
 
   generateSqlDump(data: any): string {
+    const stripNul = (str: string): string => str.replace(/\x00/g, '');
     const escapeSql = (val: any): string => {
       if (val === null || val === undefined) return 'NULL';
       if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
-      if (typeof val === 'number') return String(val);
-      if (val instanceof Date) return `'${val.toISOString()}'`;
+      if (typeof val === 'number') return Number.isFinite(val) ? String(val) : 'NULL';
+      if (val instanceof Date) {
+        return Number.isFinite(val.getTime()) ? `'${val.toISOString()}'` : 'NULL';
+      }
       if (typeof val === 'object') {
-        const jsonStr = JSON.stringify(val).replace(/'/g, "''");
+        const jsonStr = stripNul(JSON.stringify(val, (_k, v) => (typeof v === 'string' ? stripNul(v) : v))).replace(/'/g, "''");
         return `'${jsonStr}'::jsonb`;
       }
-      return `'${String(val).replace(/'/g, "''")}'`;
+      return `'${stripNul(String(val)).replace(/'/g, "''")}'`;
     };
 
-    const generateTableInserts = (tableName: string, rows: any[]): string => {
+    const tableSchemas = {
+      student_groups: studentGroups,
+      users,
+      student_group_members: studentGroupMembers,
+      project_topics: projectTopics,
+      student_projects: studentProjects,
+      project_assessments: projectAssessments,
+      project_milestones: projectMilestones,
+      notifications,
+      user_notification_preferences: userNotificationPreferences,
+    } as const;
+
+    const buildColumnMap = (tableDef: (typeof tableSchemas)[keyof typeof tableSchemas]): Record<string, string> => {
+      const cols = getTableColumns(tableDef);
+      const map: Record<string, string> = {};
+      for (const [jsKey, col] of Object.entries(cols)) {
+        if (col && typeof col.name === 'string') {
+          map[jsKey] = col.name;
+        }
+      }
+      return map;
+    };
+
+    const generateTableInserts = (tableName: keyof typeof tableSchemas, rows: any[]): string => {
       if (!Array.isArray(rows) || rows.length === 0) {
         return `-- Table: "${tableName}" (0 records)\n`;
       }
-      const columns = Object.keys(rows[0]);
-      const quotedCols = columns.map(c => `"${c.replace(/"/g, '""')}"`).join(', ');
+      const columnMap = buildColumnMap(tableSchemas[tableName]);
+      const keys = Object.keys(rows[0]);
+      const quotedCols = keys
+        .map(k => columnMap[k] || k)
+        .map(c => `"${stripNul(c).replace(/"/g, '""')}"`)
+        .join(', ');
       const statements: string[] = [`-- Table: "${tableName}" (${rows.length} records)`];
       for (const row of rows) {
-        const values = columns.map(col => escapeSql(row[col])).join(', ');
+        const values = keys.map(key => escapeSql(row[key])).join(', ');
         statements.push(`INSERT INTO "${tableName}" (${quotedCols}) VALUES (${values}) ON CONFLICT DO NOTHING;`);
       }
       return statements.join('\n') + '\n';
     };
 
+    const safeGeneratedAt = stripNul(String(data.timestamp || new Date().toISOString())).replace(/[\r\n]/g, ' ');
     const header = [
       '--',
       '-- IU-APMP PostgreSQL Database Recovery Dump',
       '-- Portal: Integral University Academic Project Management Portal (IU-APMP)',
-      `-- Generated at: ${data.timestamp || new Date().toISOString()}`,
+      `-- Generated at: ${safeGeneratedAt}`,
       '--',
+      'SET standard_conforming_strings = on;',
       'BEGIN;',
       'SET CONSTRAINTS ALL DEFERRED;\n'
     ].join('\n');
@@ -2917,13 +2980,15 @@ export class DBStorage {
 
     // Save local copy to database/backups
     const backupsDir = path.join(process.cwd(), "database", "backups");
-    await fs.mkdir(backupsDir, { recursive: true });
+    await fs.mkdir(backupsDir, { recursive: true, mode: 0o700 });
+    await fs.chmod(backupsDir, 0o700).catch(() => {});
 
     const safeDate = new Date().toISOString().replace(/[:.]/g, "-").replace("T", "_");
     const filename = `IU-APMP_Backup_${safeDate}.zip`;
     const filePath = path.join(backupsDir, filename);
 
-    await fs.writeFile(filePath, buffer);
+    await fs.writeFile(filePath, buffer, { mode: 0o600 });
+    await fs.chmod(filePath, 0o600);
 
     return {
       buffer,
@@ -2973,13 +3038,15 @@ export class DBStorage {
   async createPreRestoreSnapshot(): Promise<string> {
     const data = await this.exportData();
     const backupsDir = path.join(process.cwd(), "database", "backups");
-    await fs.mkdir(backupsDir, { recursive: true });
+    await fs.mkdir(backupsDir, { recursive: true, mode: 0o700 });
+    await fs.chmod(backupsDir, 0o700).catch(() => {});
 
     const safeDate = new Date().toISOString().replace(/[:.]/g, "-").replace("T", "_");
     const filename = `pre_restore_snapshot_${safeDate}.json`;
     const filePath = path.join(backupsDir, filename);
 
-    await fs.writeFile(filePath, JSON.stringify(data, null, 2), "utf-8");
+    await fs.writeFile(filePath, JSON.stringify(data, null, 2), { encoding: "utf-8", mode: 0o600 });
+    await fs.chmod(filePath, 0o600);
     return filePath;
   }
 
@@ -3457,7 +3524,7 @@ export class DBStorage {
         }))
         : ['Not Assigned'];
 
-      return {
+      return sanitizeSpreadsheetRow({
         'Student Name': `${project.student.firstName} ${project.student.lastName}`,
         'Enrollment Number': project.student.enrollmentNumber || 'N/A',
         'Email': project.student.email,
@@ -3470,7 +3537,7 @@ export class DBStorage {
         'Average Marks': avgMarks,
         'Supervisor Assigned': supervisorNames.join(', '),
         'Submission Status': project.progress >= 100 ? 'Completed' : project.progress >= 75 ? 'On Track' : 'At Risk',
-      };
+      });
     }));
 
     return reportData;
@@ -3612,7 +3679,7 @@ export class DBStorage {
       { param: "Total Allocated Student Projects", val: allProjects.length, notes: `Completed: ${completedProjects} | In Progress: ${allProjects.length - completedProjects}` },
       { param: "Total Faculty Assessments Recorded", val: allAssessments.length, notes: `Average Score: ${avgScore}` },
       { param: "Total Project Milestones Defined", val: allMilestones.length, notes: `Completed: ${completedMilestones} | Pending: ${allMilestones.length - completedMilestones}` }
-    ]);
+    ].map(sanitizeSpreadsheetRow));
     styleWorksheet(ws1);
 
     // ==========================================
@@ -3693,7 +3760,7 @@ export class DBStorage {
       const cohortSize = cohortMembers.length;
 
       cohortMembers.forEach((student, idx) => {
-        ws2.addRow({
+        ws2.addRow(sanitizeSpreadsheetRow({
           sno: serialCounter++,
           teamId: idx === 0 ? teamIdDisplay : "",
           enrollment: student.enrollmentNumber || "N/A",
@@ -3702,7 +3769,7 @@ export class DBStorage {
           email: student.email || "N/A",
           project: idx === 0 ? projectDisplay : "",
           allotment: idx === 0 ? allotmentDisplay : ""
-        });
+        }));
       });
 
       const endRow = startRow + cohortSize - 1;
@@ -3867,7 +3934,7 @@ export class DBStorage {
       const supApproved = supTopics.filter(t => t.status === "approved").length;
       const mentored = allGroups.filter(g => g.supervisorId === sup.id).length;
 
-      ws3.addRow({
+      ws3.addRow(sanitizeSpreadsheetRow({
         sno: idx + 1,
         empId: sup.empId || "N/A",
         name: `${sup.prefix || ''} ${sup.firstName} ${sup.lastName}`.trim(),
@@ -3879,7 +3946,7 @@ export class DBStorage {
         approvedTopics: supApproved,
         mentoredTeams: mentored,
         load: `${mentored}/5`
-      });
+      }));
     });
     styleWorksheet(ws3);
 
@@ -3921,7 +3988,7 @@ export class DBStorage {
       const supervisor = group.supervisorId ? userMap.get(group.supervisorId) : undefined;
       const supervisorName = supervisor ? `${supervisor.prefix || ''} ${supervisor.firstName} ${supervisor.lastName}`.trim() : "Not Assigned";
 
-      ws4.addRow({
+      ws4.addRow(sanitizeSpreadsheetRow({
         sno: idx + 1,
         teamId: group.projectTeamId || `GRP-${group.id}`,
         name: group.name,
@@ -3931,7 +3998,7 @@ export class DBStorage {
         topicCode: teamTopicCode,
         topicTitle: teamTopicTitle,
         roster: rosterStrings.join("; ") || "No members"
-      });
+      }));
     });
     styleWorksheet(ws4);
 
@@ -3956,7 +4023,7 @@ export class DBStorage {
       const supervisor = userMap.get(topic.submittedById);
       const supervisorName = supervisor ? `${supervisor.prefix || ''} ${supervisor.firstName} ${supervisor.lastName}`.trim() : "Unknown";
 
-      ws5.addRow({
+      ws5.addRow(sanitizeSpreadsheetRow({
         sno: idx + 1,
         code: topic.topicCode || `PUGID${topic.id}`,
         title: topic.title,
@@ -3967,7 +4034,7 @@ export class DBStorage {
         supervisor: supervisorName,
         status: (topic.status || "pending").toUpperCase(),
         desc: topic.description || "N/A"
-      });
+      }));
     });
     styleWorksheet(ws5);
 
@@ -3997,7 +4064,7 @@ export class DBStorage {
         ? userMap.get(studentGroup.supervisorId)
         : (topic?.submittedById ? userMap.get(topic.submittedById) : undefined);
 
-      ws6.addRow({
+      ws6.addRow(sanitizeSpreadsheetRow({
         sno: idx + 1,
         id: proj.id,
         studentName: student ? `${student.firstName} ${student.lastName}`.trim() : "Unknown",
@@ -4009,7 +4076,7 @@ export class DBStorage {
         progress: `${proj.progress}%`,
         status: proj.status || "In Progress",
         date: proj.createdAt ? new Date(proj.createdAt).toLocaleDateString() : "N/A"
-      });
+      }));
     });
     styleWorksheet(ws6);
 
@@ -4036,7 +4103,7 @@ export class DBStorage {
       const topic = proj ? topicMap.get(proj.topicId) : undefined;
       const supervisor = ass.supervisorId ? userMap.get(ass.supervisorId) : undefined;
 
-      ws7.addRow({
+      ws7.addRow(sanitizeSpreadsheetRow({
         sno: idx + 1,
         id: ass.id,
         studentName: student ? `${student.firstName} ${student.lastName}`.trim() : "N/A",
@@ -4047,7 +4114,7 @@ export class DBStorage {
         score: ass.score,
         feedback: ass.feedback || "No remarks recorded",
         date: ass.createdAt ? new Date(ass.createdAt).toLocaleDateString() : "N/A"
-      });
+      }));
     });
     styleWorksheet(ws7);
 
@@ -4072,7 +4139,7 @@ export class DBStorage {
       const student = proj ? userMap.get(proj.studentId) : undefined;
       const topic = proj ? topicMap.get(proj.topicId) : undefined;
 
-      ws8.addRow({
+      ws8.addRow(sanitizeSpreadsheetRow({
         sno: idx + 1,
         id: mile.id,
         title: mile.title,
@@ -4082,7 +4149,7 @@ export class DBStorage {
         status: (mile.status || "pending").toUpperCase(),
         completedDate: mile.completedAt ? new Date(mile.completedAt).toLocaleDateString() : "Pending",
         desc: mile.description || "N/A"
-      });
+      }));
     });
     styleWorksheet(ws8);
 

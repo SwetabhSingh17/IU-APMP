@@ -3,6 +3,60 @@ import { DBStorage } from "../db-storage";
 import { UserRole } from "@shared/schema";
 import { requireRole } from "../auth";
 import { isAuthenticatedRequest, parsePositiveIntParam, sanitizeTopic } from "./utils";
+import { z } from "zod";
+
+const VALID_COURSES = ["BCA", "MCA"] as const;
+
+function normalizeCourse(raw: unknown): "BCA" | "MCA" | null {
+    if (typeof raw !== "string") return null;
+    const upper = raw.trim().toUpperCase();
+    return upper === "BCA" || upper === "MCA" ? upper : null;
+}
+
+const createGroupSchema = z.object({
+    name: z.string().trim().min(1, "Team name is required").max(150),
+    description: z.string().trim().max(2000).nullable().optional(),
+    supervisorId: z.union([z.number().int().nonnegative(), z.string(), z.null()]).optional(),
+    enrollmentNumbers: z.array(z.string().trim().min(1)).max(10).optional().default([]),
+}).strict();
+
+const updateGroupMembersSchema = z.object({
+    enrollmentNumbers: z.array(z.string().trim().min(1)).max(10),
+}).strict();
+
+const updateGroupTopicSchema = z.object({
+    topicId: z.union([
+        z.number().int().positive("Valid Topic ID is required"),
+        z.string().trim().regex(/^\d+$/, "Invalid Topic ID").transform(Number),
+    ]).refine((n) => Number.isSafeInteger(n) && n > 0, "Invalid Topic ID"),
+    updateSupervisor: z.boolean().optional(),
+}).strict();
+
+const updateGroupSchema = z.object({
+    name: z.string().trim().min(1, "Team name cannot be empty").max(150).optional(),
+    description: z.string().trim().max(2000).nullable().optional(),
+    course: z.enum(VALID_COURSES).optional(),
+}).strict();
+
+const addGroupMemberSchema = z.object({
+    enrollmentNumber: z.string().trim().min(1).max(100).optional(),
+    userId: z.number().int().positive("userId must be a positive integer").optional(),
+}).strict().refine(
+    (val) => val.userId !== undefined || val.enrollmentNumber !== undefined,
+    "Either userId or enrollmentNumber is required"
+);
+
+async function getGroupActiveTopic(storage: DBStorage, groupId: number) {
+    const members = await storage.getStudentGroupMembers(groupId);
+    for (const member of members) {
+        const sp = await storage.getStudentProjects(member.id);
+        if (sp.length > 0 && sp[0].topicId) {
+            const topic = await storage.getProjectTopic(sp[0].topicId);
+            if (topic) return topic;
+        }
+    }
+    return null;
+}
 
 export function registerGroupRoutes(router: Router, storage: DBStorage) {
     // Create a new student group
@@ -12,7 +66,15 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const { name, description, supervisorId, enrollmentNumbers } = req.body;
+            const parsed = createGroupSchema.safeParse(req.body);
+            if (!parsed.success) {
+                return res.status(400).json({
+                    message: parsed.error.errors[0]?.message || "Invalid team data",
+                    errors: parsed.error.errors,
+                });
+            }
+
+            const { name, description, supervisorId, enrollmentNumbers } = parsed.data;
             const isStudent = req.user.role === UserRole.STUDENT;
 
             // Validate that the student is not already in a group
@@ -26,66 +88,88 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
             // Validate supervisor exists if provided (supervisor is allotted after picking topic)
             let parsedSupervisorId: number | null = null;
             if (supervisorId !== undefined && supervisorId !== null && supervisorId !== "" && supervisorId !== "none" && supervisorId !== "0" && supervisorId !== 0) {
-                const sid = typeof supervisorId === "string" ? parseInt(supervisorId) : Number(supervisorId);
-                if (!isNaN(sid) && sid > 0) {
-                    const supervisor = await storage.getUser(sid);
-                    if (!supervisor || supervisor.role !== UserRole.SUPERVISOR) {
-                        return res.status(400).json({ message: "Invalid supervisor mentor" });
-                    }
-                    parsedSupervisorId = sid;
+                const sidStr = String(supervisorId).trim();
+                if (!/^\d+$/.test(sidStr)) {
+                    return res.status(400).json({ message: "Invalid supervisor mentor" });
                 }
+                const sid = Number.parseInt(sidStr, 10);
+                if (!Number.isSafeInteger(sid) || sid <= 0) {
+                    return res.status(400).json({ message: "Invalid supervisor mentor" });
+                }
+                const supervisor = await storage.getUser(sid);
+                if (!supervisor || supervisor.role !== UserRole.SUPERVISOR) {
+                    return res.status(400).json({ message: "Invalid supervisor mentor" });
+                }
+                parsedSupervisorId = sid;
             }
 
             // Normalize and deduplicate invited enrollment numbers; exclude creator's own enrollment if sent
-            const rawEnrollments = Array.isArray(enrollmentNumbers) ? enrollmentNumbers : [];
             const creatorEnrollment = isStudent ? (req.user as any).enrollmentNumber?.trim() : undefined;
             const cleanedEnrollments = Array.from(
                 new Set(
-                    rawEnrollments
-                        .map((e: unknown) => String(e ?? "").trim())
-                        .filter((e: string) => e.length > 0 && (!creatorEnrollment || e !== creatorEnrollment))
+                    enrollmentNumbers
+                        .map((e) => e.trim())
+                        .filter((e) => e.length > 0 && (!creatorEnrollment || e !== creatorEnrollment))
                 )
             );
 
             // If created by a student, they are part of the team
             const totalSize = cleanedEnrollments.length + (isStudent ? 1 : 0);
 
-            let teamCourse = (req.user as any).course;
-
-            const students = await Promise.all(
-                cleanedEnrollments.map(async (enrollmentNumber: string) => {
-                    const student = await storage.getUserByEnrollmentNumber(enrollmentNumber);
-                    if (!student || student.role !== UserRole.STUDENT) {
-                        throw new Error(`Invalid student enrollment number: ${enrollmentNumber}`);
-                    }
-                    return student;
-                })
-            );
-
-            // If Admin/Coordinator creates, determine course from first student
-            if (!isStudent && students.length > 0) {
-                teamCourse = students[0].course;
-            } else if (!isStudent && students.length === 0) {
-                throw new Error("Admin/Coordinator must add at least one student to create a team.");
+            let teamCourse: "BCA" | "MCA" | null = isStudent ? normalizeCourse((req.user as any).course) : null;
+            if (isStudent && !teamCourse) {
+                return res.status(400).json({ message: "A valid course (BCA or MCA) must be assigned to your account before creating a team." });
             }
 
-            // Validate all students are in the same course
-            for (const student of students) {
-                if (teamCourse && student.course && student.course !== teamCourse) {
-                    throw new Error(`Student ${student.firstName} ${student.lastName} is in a different course (${student.course}) and cannot be added to a ${teamCourse} team.`);
+            const students = [];
+            for (const en of cleanedEnrollments) {
+                const student = await storage.getUserByEnrollmentNumber(en);
+                if (!student || student.role !== UserRole.STUDENT) {
+                    return res.status(400).json({ message: `Invalid student enrollment number: ${en}` });
+                }
+                students.push(student);
+            }
+
+            // If Admin/Coordinator creates, determine course from first student
+            if (!isStudent) {
+                if (students.length === 0) {
+                    return res.status(400).json({ message: "Admin/Coordinator must add at least one student to create a team." });
+                }
+                teamCourse = normalizeCourse(students[0].course);
+                if (!teamCourse) {
+                    return res.status(400).json({ message: `Student ${students[0].firstName} ${students[0].lastName} does not have a valid course (BCA or MCA) assigned.` });
                 }
             }
 
-            // Check size constraints
+            if (!teamCourse) {
+                return res.status(400).json({ message: "Team course must be either BCA or MCA." });
+            }
+
+            // Validate all students have a valid course strictly matching teamCourse
+            for (const student of students) {
+                const studentCourse = normalizeCourse(student.course);
+                if (!studentCourse) {
+                    return res.status(400).json({
+                        message: `Student ${student.firstName} ${student.lastName} does not have a valid course (BCA or MCA) assigned.`
+                    });
+                }
+                if (studentCourse !== teamCourse) {
+                    return res.status(400).json({
+                        message: `Student ${student.firstName} ${student.lastName} is in a different course (${studentCourse}) and cannot be added to a ${teamCourse} team.`
+                    });
+                }
+            }
+
+            // Check size constraints (always enforced because teamCourse is strictly BCA or MCA)
             if (teamCourse === "BCA") {
                 if (isStudent && (totalSize < 2 || totalSize > 5)) {
-                    throw new Error("BCA student teams must have between 2 and 5 members.");
+                    return res.status(400).json({ message: "BCA student teams must have between 2 and 5 members." });
                 } else if (!isStudent && (totalSize < 1 || totalSize > 5)) {
-                    throw new Error("BCA student teams must have between 1 and 5 members.");
+                    return res.status(400).json({ message: "BCA student teams must have between 1 and 5 members." });
                 }
             } else if (teamCourse === "MCA") {
                 if (totalSize < 1 || totalSize > 2) {
-                    throw new Error("MCA student teams must have 1 or 2 members.");
+                    return res.status(400).json({ message: "MCA student teams must have 1 or 2 members." });
                 }
             }
 
@@ -104,7 +188,7 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
             // Create the group with invites
             const group = await storage.createStudentGroup({
                 name,
-                description,
+                description: description ?? null,
                 supervisorId: parsedSupervisorId,
                 maxSize,
                 course: teamCourse
@@ -112,11 +196,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
 
             res.status(201).json(group);
         } catch (error) {
-            if (error instanceof Error) {
-                res.status(400).json({ message: error.message });
-            } else {
-                res.status(500).json({ message: "Internal Server Error" });
-            }
+            console.error("Error creating student group:", error);
+            res.status(500).json({ message: "Failed to create student group" });
         }
     });
 
@@ -129,43 +210,76 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         try {
             const groupId = parsePositiveIntParam(req.params.groupId);
             if (!groupId) return res.status(400).json({ message: "Invalid team ID" });
-            const { enrollmentNumbers } = req.body;
+
+            const parsed = updateGroupMembersSchema.safeParse(req.body);
+            if (!parsed.success) {
+                return res.status(400).json({
+                    message: parsed.error.errors[0]?.message || "Invalid enrollment numbers payload",
+                    errors: parsed.error.errors,
+                });
+            }
+
+            const dedupedEnrollments = Array.from(new Set(parsed.data.enrollmentNumbers));
 
             const group = await storage.getGroup(groupId);
             if (!group) return res.status(404).json({ message: "Team not found" });
 
+            // Enforce group.course === student.course === topic.course
+            let teamCourse = normalizeCourse(group.course);
+            const activeTopic = await getGroupActiveTopic(storage, groupId);
+            const activeTopicCourse = activeTopic ? normalizeCourse(activeTopic.course) : null;
+            if (activeTopic && activeTopicCourse && teamCourse && activeTopicCourse !== teamCourse) {
+                return res.status(400).json({ message: `Team course (${teamCourse}) does not match allotted topic course (${activeTopicCourse}).` });
+            }
+
             // Validate all enrollment numbers are students of the same course
-            let teamCourse: string | null = null;
-            for (const en of enrollmentNumbers) {
+            for (const en of dedupedEnrollments) {
                 const student = await storage.getUserByEnrollmentNumber(en);
                 if (!student || student.role !== UserRole.STUDENT) {
-                    throw new Error(`Invalid student enrollment number: ${en}`);
+                    return res.status(400).json({ message: `Invalid student enrollment number: ${en}` });
+                }
+                const studentCourse = normalizeCourse(student.course);
+                if (!studentCourse) {
+                    return res.status(400).json({ message: `Student ${student.firstName} ${student.lastName} does not have a valid course (BCA or MCA) assigned.` });
                 }
                 if (!teamCourse) {
-                    teamCourse = student.course;
-                } else if (student.course && student.course !== teamCourse) {
-                    throw new Error(`Student ${student.firstName} ${student.lastName} is in a different course (${student.course}) and cannot be added to a ${teamCourse} team.`);
+                    teamCourse = studentCourse;
+                } else if (studentCourse !== teamCourse) {
+                    return res.status(400).json({
+                        message: `Student ${student.firstName} ${student.lastName} is in a different course (${studentCourse}) and cannot be added to a ${teamCourse} team.`
+                    });
                 }
-                
+                if (activeTopicCourse && studentCourse !== activeTopicCourse) {
+                    return res.status(400).json({
+                        message: `Student ${student.firstName} ${student.lastName} course (${studentCourse}) does not match allotted topic course (${activeTopicCourse}).`
+                    });
+                }
+
                 const studentGroup = await storage.getUserGroup(student.id);
                 if (studentGroup && studentGroup.id !== groupId) {
-                    throw new Error(`Student ${student.firstName} ${student.lastName} is already in another team.`);
+                    return res.status(400).json({
+                        message: `Student ${student.firstName} ${student.lastName} is already in another team.`
+                    });
                 }
+            }
+
+            if (dedupedEnrollments.length > 0 && !teamCourse) {
+                return res.status(400).json({ message: "Team course must be either BCA or MCA." });
             }
 
             // Validate size constraints
-            const totalSize = enrollmentNumbers.length;
+            const totalSize = dedupedEnrollments.length;
             if (teamCourse === "BCA") {
                 if (totalSize < 1 || totalSize > 5) {
-                    throw new Error("BCA student teams must have between 1 and 5 members.");
+                    return res.status(400).json({ message: "BCA student teams must have between 1 and 5 members." });
                 }
             } else if (teamCourse === "MCA") {
                 if (totalSize < 1 || totalSize > 2) {
-                    throw new Error("MCA student teams must have 1 or 2 members.");
+                    return res.status(400).json({ message: "MCA student teams must have 1 or 2 members." });
                 }
             }
 
-            await storage.updateStudentGroupMembers(groupId, enrollmentNumbers);
+            await storage.updateStudentGroupMembers(groupId, dedupedEnrollments);
 
             // Send notifications to Admin, Coordinator, and the Supervisor
             const admins = await storage.getUsersByRole(UserRole.ADMIN);
@@ -193,11 +307,8 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
 
             res.json({ message: "Team members updated successfully." });
         } catch (error) {
-            if (error instanceof Error) {
-                res.status(400).json({ message: error.message });
-            } else {
-                res.status(500).json({ message: "Internal Server Error" });
-            }
+            console.error("Error updating team members:", error);
+            res.status(500).json({ message: "Failed to update team members" });
         }
     });
 
@@ -483,15 +594,43 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         try {
             const groupId = parsePositiveIntParam(req.params.groupId);
             if (!groupId) return res.status(400).json({ message: "Invalid team ID" });
-            const { topicId, updateSupervisor } = req.body;
 
-            if (!topicId) {
-                return res.status(400).json({ message: "Topic ID is required" });
+            const parsed = updateGroupTopicSchema.safeParse(req.body);
+            if (!parsed.success) {
+                return res.status(400).json({
+                    message: parsed.error.errors[0]?.message || "Invalid topic assignment payload",
+                    errors: parsed.error.errors,
+                });
             }
 
-            const parsedTopicId = typeof topicId === "string" ? parseInt(topicId) : topicId;
-            if (isNaN(parsedTopicId)) {
-                return res.status(400).json({ message: "Invalid Topic ID" });
+            const { topicId: parsedTopicId, updateSupervisor } = parsed.data;
+
+            const group = await storage.getGroup(groupId);
+            if (!group) return res.status(404).json({ message: "Project team not found" });
+
+            const topic = await storage.getProjectTopic(parsedTopicId);
+            if (!topic) return res.status(404).json({ message: "Project topic not found" });
+
+            // Enforce group.course === student.course === topic.course
+            const groupCourse = normalizeCourse(group.course);
+            const topicCourse = normalizeCourse(topic.course);
+            if (!topicCourse) {
+                return res.status(400).json({ message: "Selected topic does not have a valid course (BCA or MCA)." });
+            }
+            if (groupCourse && groupCourse !== topicCourse) {
+                return res.status(400).json({
+                    message: `Topic course (${topicCourse}) does not match team course (${groupCourse}).`
+                });
+            }
+
+            const members = await storage.getStudentGroupMembers(groupId);
+            for (const member of members) {
+                const memberCourse = normalizeCourse(member.course);
+                if (memberCourse && memberCourse !== topicCourse) {
+                    return res.status(400).json({
+                        message: `Team member ${member.firstName} ${member.lastName} course (${memberCourse}) does not match topic course (${topicCourse}).`
+                    });
+                }
             }
 
             const result = await storage.updateStudentGroupTopic(groupId, parsedTopicId, {
@@ -510,7 +649,7 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
             });
         } catch (error: any) {
             console.error("Error updating group topic:", error);
-            res.status(400).json({ message: error?.message || "Failed to update project topic" });
+            res.status(500).json({ message: "Failed to update project topic" });
         }
     });
 
@@ -530,7 +669,7 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
             res.json({ success: true, message: "Project topic unassigned successfully." });
         } catch (error: any) {
             console.error("Error unassigning group topic:", error);
-            res.status(400).json({ message: error?.message || "Failed to unassign project topic" });
+            res.status(500).json({ message: "Failed to unassign project topic" });
         }
     });
 
@@ -543,16 +682,49 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         try {
             const groupId = parsePositiveIntParam(req.params.groupId);
             if (!groupId) return res.status(400).json({ message: "Invalid team ID" });
-            const { name, description, course } = req.body;
+
+            const parsed = updateGroupSchema.safeParse(req.body);
+            if (!parsed.success) {
+                return res.status(400).json({
+                    message: parsed.error.errors[0]?.message || "Invalid team details",
+                    errors: parsed.error.errors,
+                });
+            }
+
+            const { name, description, course } = parsed.data;
 
             const group = await storage.getGroup(groupId);
             if (!group) return res.status(404).json({ message: "Team not found" });
 
-            const updated = await storage.updateStudentGroup(groupId, { name, description, course });
+            if (course !== undefined) {
+                const members = await storage.getStudentGroupMembers(groupId);
+                for (const member of members) {
+                    const memberCourse = normalizeCourse(member.course);
+                    if (memberCourse && memberCourse !== course) {
+                        return res.status(400).json({
+                            message: `Cannot change team course to ${course}: member ${member.firstName} ${member.lastName} is enrolled in ${memberCourse}.`
+                        });
+                    }
+                }
+                const activeTopic = await getGroupActiveTopic(storage, groupId);
+                const activeTopicCourse = activeTopic ? normalizeCourse(activeTopic.course) : null;
+                if (activeTopicCourse && activeTopicCourse !== course) {
+                    return res.status(400).json({
+                        message: `Cannot change team course to ${course}: allotted topic belongs to ${activeTopicCourse}.`
+                    });
+                }
+            }
+
+            const updatePayload: { name?: string; description?: string; course?: string } = {};
+            if (name !== undefined) updatePayload.name = name;
+            if (description !== undefined) updatePayload.description = description ?? "";
+            if (course !== undefined) updatePayload.course = course;
+
+            const updated = await storage.updateStudentGroup(groupId, updatePayload);
             res.json(updated);
         } catch (error) {
             console.error("Error updating team details:", error);
-            res.status(500).json({ message: error instanceof Error ? error.message : "Internal Server Error" });
+            res.status(500).json({ message: "Failed to update team details" });
         }
     });
 
@@ -584,7 +756,7 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
             });
         } catch (error) {
             console.error("Error deleting team:", error);
-            res.status(500).json({ message: error instanceof Error ? error.message : "Internal Server Error" });
+            res.status(500).json({ message: "Failed to remove team" });
         }
     });
 
@@ -619,7 +791,7 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
             });
         } catch (error) {
             console.error("Error removing member:", error);
-            res.status(500).json({ message: error instanceof Error ? error.message : "Internal Server Error" });
+            res.status(500).json({ message: "Failed to remove team member" });
         }
     });
 
@@ -632,15 +804,24 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
         try {
             const groupId = parsePositiveIntParam(req.params.groupId);
             if (!groupId) return res.status(400).json({ message: "Invalid team ID" });
-            const { enrollmentNumber, userId } = req.body;
+
+            const parsed = addGroupMemberSchema.safeParse(req.body);
+            if (!parsed.success) {
+                return res.status(400).json({
+                    message: parsed.error.errors[0]?.message || "Invalid member payload",
+                    errors: parsed.error.errors,
+                });
+            }
+
+            const { enrollmentNumber, userId } = parsed.data;
 
             const group = await storage.getGroup(groupId);
             if (!group) return res.status(404).json({ message: "Team not found" });
 
             let student: any;
-            if (userId) {
+            if (userId !== undefined) {
                 student = await storage.getUser(userId);
-            } else if (enrollmentNumber) {
+            } else if (enrollmentNumber !== undefined) {
                 student = await storage.getUserByEnrollmentNumber(enrollmentNumber);
             }
 
@@ -654,14 +835,27 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
                 return res.status(400).json({ message: `Student ${student.firstName} ${student.lastName} is already in team "${existingGroup.name}".` });
             }
 
-            // Check course consistency
-            if (group.course && student.course && student.course !== group.course) {
-                return res.status(400).json({ message: `Student course (${student.course}) does not match team course (${group.course}).` });
+            // Check course consistency (group.course === student.course === topic.course)
+            const groupCourse = normalizeCourse(group.course);
+            const studentCourse = normalizeCourse(student.course);
+            if (!studentCourse) {
+                return res.status(400).json({ message: "Student does not have a valid course (BCA or MCA) assigned." });
+            }
+            if (!groupCourse) {
+                return res.status(400).json({ message: "Team does not have a valid course (BCA or MCA) assigned." });
+            }
+            if (studentCourse !== groupCourse) {
+                return res.status(400).json({ message: `Student course (${studentCourse}) does not match team course (${groupCourse}).` });
+            }
+            const activeTopic = await getGroupActiveTopic(storage, groupId);
+            const activeTopicCourse = activeTopic ? normalizeCourse(activeTopic.course) : null;
+            if (activeTopicCourse && studentCourse !== activeTopicCourse) {
+                return res.status(400).json({ message: `Student course (${studentCourse}) does not match allotted topic course (${activeTopicCourse}).` });
             }
 
             // Check max size
             const members = await storage.getStudentGroupMembers(groupId);
-            const maxLimit = group.course === "MCA" ? 2 : 5;
+            const maxLimit = groupCourse === "MCA" ? 2 : 5;
             if (members.length >= maxLimit) {
                 return res.status(400).json({ message: `Team is already at maximum capacity (${maxLimit} members).` });
             }
@@ -680,7 +874,7 @@ export function registerGroupRoutes(router: Router, storage: DBStorage) {
             });
         } catch (error) {
             console.error("Error adding member:", error);
-            res.status(500).json({ message: error instanceof Error ? error.message : "Internal Server Error" });
+            res.status(500).json({ message: "Failed to add team member" });
         }
     });
 }

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AlertCircle, Github, ExternalLink, GitBranch, Mail, CheckCircle2 } from "lucide-react";
+import { getSafeGithubUrl } from "@/components/github-badge";
 
 /**
  * Non-dismissible onboarding modal shown to students upon login when their
@@ -55,6 +56,7 @@ export function GitHubProfileModal() {
   const previewUsername = extractGithubUsername(githubUsername);
   const previewProfileUrl =
     (githubProfileUrl || (previewUsername ? `https://github.com/${previewUsername}` : "")).trim();
+  const safePreviewProfileUrl = getSafeGithubUrl(previewProfileUrl);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,9 +184,9 @@ export function GitHubProfileModal() {
                 disabled={isSubmitting}
                 required
               />
-              {/^https?:\/\/(www\.)?github\.com\/.+/i.test(previewProfileUrl) && (
+              {safePreviewProfileUrl && (
                 <a
-                  href={previewProfileUrl}
+                  href={safePreviewProfileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center h-10 w-10 rounded-full bg-md-secondary-container text-md-on-secondary-container hover:bg-md-secondary-container/80 active:scale-95 transition-all duration-200 ease-md shrink-0"

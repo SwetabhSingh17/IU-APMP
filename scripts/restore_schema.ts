@@ -1,11 +1,11 @@
 import 'dotenv/config';
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import { promisify } from 'util';
 import * as path from 'path';
 import * as fs from 'fs/promises';
 import { DBStorage } from '../server/db-storage.js';
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 // Parse command line arguments
 const args = process.argv.slice(2);
@@ -36,7 +36,49 @@ async function initializeAdminUser() {
     }
 }
 
-async function restoreDatabase(filepath: string) {
+function isInsideDirectory(dir: string, targetPath: string): boolean {
+    const rel = path.relative(dir, targetPath);
+    return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+function resolveBackupFilePath(input: string): { filepath: string; isRelative: boolean; backupsDir: string } {
+    if (!input || input.includes('\0')) {
+        throw new Error('Invalid backup file path.');
+    }
+
+    const backupsDir = path.resolve(process.cwd(), 'database', 'backups');
+
+    if (path.isAbsolute(input)) {
+        return { filepath: path.resolve(input), isRelative: false, backupsDir };
+    }
+
+    // Allow relative paths that resolve inside database/backups (e.g. "database/backups/backup.sql")
+    const candidateFromCwd = path.resolve(process.cwd(), input);
+    if (isInsideDirectory(backupsDir, candidateFromCwd)) {
+        return { filepath: candidateFromCwd, isRelative: true, backupsDir };
+    }
+
+    // Allow a bare filename with no path separators, resolved inside database/backups
+    const baseName = path.basename(input);
+    if (
+        input === baseName &&
+        baseName !== '.' &&
+        baseName !== '..' &&
+        !input.includes('/') &&
+        !input.includes('\\')
+    ) {
+        const candidateFromBackups = path.resolve(backupsDir, baseName);
+        if (isInsideDirectory(backupsDir, candidateFromBackups)) {
+            return { filepath: candidateFromBackups, isRelative: true, backupsDir };
+        }
+    }
+
+    throw new Error(
+        `Invalid backup file path "${input}". Relative backup paths must remain inside ${backupsDir}.`
+    );
+}
+
+async function restoreDatabase(filepath: string, enforceBackupsDir?: string) {
     try {
         console.log('🔄 Restoring database from backup...');
         console.log(`   Database: ${dbConfig.database}`);
@@ -49,22 +91,30 @@ async function restoreDatabase(filepath: string) {
             throw new Error(`Backup file not found: ${filepath}`);
         }
 
-        // Build psql command to restore
-        const psqlCmd = [
-            'psql',
+        // Guard against symlinks escaping backupsDir when a relative path was supplied
+        if (enforceBackupsDir) {
+            const realBackupsDir = await fs.realpath(enforceBackupsDir);
+            const realFilePath = await fs.realpath(filepath);
+            if (!isInsideDirectory(realBackupsDir, realFilePath)) {
+                throw new Error(`Backup file resolves outside ${realBackupsDir}`);
+            }
+        }
+
+        // Build psql argument array (no shell interpolation)
+        const psqlArgs = [
             '-h', dbConfig.host,
             '-p', dbConfig.port,
             '-U', dbConfig.user,
             '-d', dbConfig.database,
             '-f', filepath,
-            '-v', 'ON_ERROR_STOP=1'
-        ].join(' ');
+            '-v', 'ON_ERROR_STOP=1',
+        ];
 
-        // Set password as environment variable
+        // Set password via environment variable
         const env = { ...process.env, PGPASSWORD: dbConfig.password };
 
-        // Execute psql restore
-        const { stdout, stderr } = await execAsync(psqlCmd, { env });
+        // Execute psql restore without shell
+        const { stderr } = await execFileAsync('psql', psqlArgs, { env, shell: false });
 
         if (stderr && !stderr.includes('NOTICE')) {
             console.log('   Warnings:', stderr);
@@ -86,8 +136,7 @@ async function runMigrations() {
     try {
         console.log('🔄 Running database migrations...');
 
-        const migrateCmd = 'npm run db:push';
-        const { stdout } = await execAsync(migrateCmd);
+        const { stdout } = await execFileAsync('npm', ['run', 'db:push'], { shell: false });
 
         console.log(stdout);
         console.log('✅ Migrations completed!');
@@ -116,13 +165,11 @@ async function run() {
             process.exit(1);
         }
 
-        // Resolve backup file path
-        const filepath = path.isAbsolute(backupFile)
-            ? backupFile
-            : path.join(process.cwd(), backupFile);
+        // Resolve and validate backup file path
+        const { filepath, isRelative, backupsDir } = resolveBackupFilePath(backupFile);
 
         // Restore database
-        await restoreDatabase(filepath);
+        await restoreDatabase(filepath, isRelative ? backupsDir : undefined);
 
         // Initialize admin user if it doesn't exist
         await initializeAdminUser();

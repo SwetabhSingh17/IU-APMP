@@ -5,6 +5,11 @@ import { requireRole } from "../auth";
 import { isAuthenticatedRequest, parsePositiveIntParam, sanitizeProject, sanitizeTopic, sanitizeUser } from "./utils";
 import { z } from "zod";
 
+const assessmentBodySchema = z.object({
+    score: z.number().int("Score must be an integer").min(0, "Score must be at least 0").max(100, "Score cannot exceed 100"),
+    feedback: z.string().trim().max(5000).nullable().optional(),
+}).strict();
+
 export function registerProjectRoutes(router: Router, storage: DBStorage) {
     // Get projects for current student
     router.get("/api/projects/my", requireRole([UserRole.STUDENT]), async (req: Request, res: Response) => {
@@ -40,8 +45,10 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
         } catch (error: any) {
             console.error("Error creating project:", error);
             const statusCode = typeof error?.status === "number" ? error.status : 500;
-            const errorMessage = error instanceof Error ? error.message : "Failed to select topic";
-            res.status(statusCode).json({ message: errorMessage });
+            if (statusCode >= 400 && statusCode < 500 && error instanceof Error) {
+                return res.status(statusCode).json({ message: error.message });
+            }
+            res.status(500).json({ message: "Failed to select topic" });
         }
     });
 
@@ -52,9 +59,19 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const courseFilter = req.query.course as string | undefined;
-            const page = parseInt(req.query.page as string) || 1;
-            const limit = req.query.limit === "all" ? 10000 : (parseInt(req.query.limit as string) || 50);
+            const rawCourse = typeof req.query.course === "string" ? req.query.course.trim().toUpperCase() : undefined;
+            if (rawCourse && rawCourse !== "BCA" && rawCourse !== "MCA") {
+                return res.status(400).json({ message: "Course must be either BCA or MCA" });
+            }
+            const courseFilter = rawCourse;
+            const rawPage = Number.parseInt(String(req.query.page ?? ""), 10);
+            const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
+            const isAll = req.query.limit === "all";
+            const rawLimit = Number.parseInt(String(req.query.limit ?? ""), 10);
+            const limit = isAll
+                ? 10000
+                : (Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(rawLimit, 100) : 50);
+            const effectivePage = isAll ? 1 : page;
 
             if (req.user.role === UserRole.SUPERVISOR) {
                 const supervisedStudentIds = await storage.getSupervisedStudentIds(req.user.id);
@@ -66,17 +83,18 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
                 );
                 const total = scopedProjects.length;
                 const totalPages = Math.ceil(total / limit);
-                const offset = (page - 1) * limit;
+                const offset = (effectivePage - 1) * limit;
                 const data = scopedProjects.slice(offset, offset + limit).map(p => sanitizeProject(p));
-                return res.json({ data, total, page, limit, totalPages });
+                return res.json({ data, total, page: effectivePage, limit, totalPages });
             }
 
-            const paginatedProjects = await storage.getPaginatedProjects(page, limit, courseFilter);
+            const paginatedProjects = await storage.getPaginatedProjects(effectivePage, limit, courseFilter);
             res.json({
                 ...paginatedProjects,
                 data: paginatedProjects.data.map(p => sanitizeProject(p)),
             });
         } catch (error) {
+            console.error("Error fetching projects:", error);
             res.status(500).json({ message: "Failed to fetch projects" });
         }
     });
@@ -134,9 +152,15 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
                 return res.status(400).json({ message: "Invalid project ID" });
             }
 
-            // Validate input data
+            // Validate input data strictly (score must be integer 0..100)
+            const bodyParsed = assessmentBodySchema.safeParse(req.body);
+            if (!bodyParsed.success) {
+                return res.status(400).json({ message: "Invalid assessment data", errors: bodyParsed.error.errors });
+            }
+
             const validatedData = insertProjectAssessmentSchema.parse({
-                ...req.body,
+                score: bodyParsed.data.score,
+                feedback: bodyParsed.data.feedback,
                 projectId,
                 supervisorId: req.user.id
             });
@@ -171,6 +195,7 @@ export function registerProjectRoutes(router: Router, storage: DBStorage) {
             if (error instanceof z.ZodError) {
                 return res.status(400).json({ message: "Invalid assessment data", errors: error.errors });
             }
+            console.error("Error saving assessment:", error);
             res.status(500).json({ message: "Failed to save assessment" });
         }
     });

@@ -36,7 +36,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { extractGithubUsername, githubProfileSchema, type GithubProfileFormValues } from "@shared/schema";
-import { GitHubBadge } from "@/components/github-badge";
+import { GitHubBadge, getSafeGithubUrl } from "@/components/github-badge";
 
 const profileFormSchema = z.object({
   prefix: z.string().optional(),
@@ -47,9 +47,9 @@ const profileFormSchema = z.object({
 });
 
 const passwordFormSchema = z.object({
-  currentPassword: z.string().min(1, "Current password is required"),
-  newPassword: z.string().min(6, "Password must be at least 6 characters"),
-  confirmPassword: z.string().min(1, "Please confirm your password"),
+  currentPassword: z.string().min(1, "Current password is required").max(128, "Password must be at most 128 characters"),
+  newPassword: z.string().min(8, "Password must be at least 8 characters").max(128, "Password must be at most 128 characters"),
+  confirmPassword: z.string().min(1, "Please confirm your password").max(128, "Password must be at most 128 characters"),
 }).refine((data) => data.newPassword === data.confirmPassword, {
   message: "Passwords don't match",
   path: ["confirmPassword"],
@@ -619,9 +619,9 @@ export default function Settings() {
                                 value={field.value || ""}
                               />
                             </FormControl>
-                            {field.value && /^https?:\/\/(www\.)?github\.com\/.+/i.test(field.value) && (
+                            {getSafeGithubUrl(field.value) && (
                               <a
-                                href={field.value}
+                                href={getSafeGithubUrl(field.value) || undefined}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label="Open GitHub profile"
@@ -793,7 +793,7 @@ export default function Settings() {
                             </div>
                           </FormControl>
                           <FormDescription>
-                            Password must be at least 6 characters long.
+                            Password must be between 8 and 128 characters long.
                           </FormDescription>
                           <FormMessage />
                         </FormItem>

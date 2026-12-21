@@ -1,9 +1,94 @@
 import 'dotenv/config';
 import fs from "fs";
+import path from "path";
 import ExcelJS from "exceljs";
 import { db } from "../server/db";
 import { users } from "../shared/schema";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+
+interface MobileExceptionsConfig {
+  /**
+   * Optional disambiguation rules for duplicate/typo enrollment rows in the workbook.
+   * Key: enrollment number; Value: substring that the row's student name must match (case-insensitive).
+   */
+  disambiguations?: Record<string, string>;
+  /**
+   * Optional explicit enrollment-to-mobile overrides loaded from an external JSON file.
+   * Key: enrollment number; Value: { mobile: string; name?: string; sheet?: string }
+   */
+  overrides?: Record<string, { mobile: string; name?: string; sheet?: string }>;
+}
+
+function getUsageMessage(): string {
+  return [
+    "Usage:",
+    "  tsx scripts/update_student_mobiles_from_excel.ts <excel-file> [--exceptions=<json-file>] [--apply]",
+    "  STUDENT_MOBILES_EXCEL=<excel-file> [STUDENT_MOBILES_EXCEPTIONS=<json-file>] tsx scripts/update_student_mobiles_from_excel.ts [--apply]",
+    "",
+    "Environment Variables:",
+    "  STUDENT_MOBILES_EXCEL       Path to the source Excel (.xlsx) workbook",
+    "  STUDENT_MOBILES_EXCEPTIONS  Optional path to a JSON file containing { disambiguations, overrides }",
+  ].join("\n");
+}
+
+function loadExceptionsConfig(exceptionsPath?: string): {
+  disambiguations: Map<string, string>;
+  overrides: Map<string, { mobile: string; name: string; sheet: string }>;
+} {
+  const disambiguations = new Map<string, string>();
+  const overrides = new Map<string, { mobile: string; name: string; sheet: string }>();
+
+  if (!exceptionsPath) {
+    return { disambiguations, overrides };
+  }
+
+  const resolvedExceptionsPath = path.resolve(exceptionsPath);
+  if (!fs.existsSync(resolvedExceptionsPath)) {
+    throw new Error(`Exceptions JSON file not found at: ${resolvedExceptionsPath}`);
+  }
+
+  const raw = JSON.parse(fs.readFileSync(resolvedExceptionsPath, "utf8")) as unknown;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(`Invalid exceptions JSON format in ${resolvedExceptionsPath}: expected an object.`);
+  }
+
+  const config = raw as MobileExceptionsConfig;
+
+  if (config.disambiguations !== undefined) {
+    if (!config.disambiguations || typeof config.disambiguations !== "object" || Array.isArray(config.disambiguations)) {
+      throw new Error(`Invalid "disambiguations" in ${resolvedExceptionsPath}: expected an object map.`);
+    }
+    for (const [enroll, expectedNamePart] of Object.entries(config.disambiguations)) {
+      const cleanEnroll = enroll.replace(/\s+/g, "");
+      if (cleanEnroll && typeof expectedNamePart === "string" && expectedNamePart.trim()) {
+        disambiguations.set(cleanEnroll, expectedNamePart.trim().toLowerCase());
+      }
+    }
+  }
+
+  if (config.overrides !== undefined) {
+    if (!config.overrides || typeof config.overrides !== "object" || Array.isArray(config.overrides)) {
+      throw new Error(`Invalid "overrides" in ${resolvedExceptionsPath}: expected an object map.`);
+    }
+    for (const [enroll, entry] of Object.entries(config.overrides)) {
+      const cleanEnroll = enroll.replace(/\s+/g, "");
+      if (!cleanEnroll || !entry || typeof entry !== "object") continue;
+      const cleanMobile = normalizeMobile(entry.mobile);
+      if (!cleanMobile) continue;
+      overrides.set(cleanEnroll, {
+        mobile: cleanMobile,
+        name: typeof entry.name === "string" ? entry.name.trim() : "",
+        sheet: typeof entry.sheet === "string" ? entry.sheet.trim() : "ExternalOverride",
+      });
+    }
+  }
+
+  console.log(
+    `Loaded external exceptions config (${disambiguations.size} disambiguation rule(s), ${overrides.size} override(s)).\n`
+  );
+
+  return { disambiguations, overrides };
+}
 
 function getCellString(cell: ExcelJS.Cell | undefined): string {
   if (!cell) return "";
@@ -34,14 +119,25 @@ function normalizeMobile(raw: string): string | null {
   return digits.length === 10 ? digits : (digits || null);
 }
 
-export async function runMobileUpdate(applyChanges: boolean = false) {
+export async function runMobileUpdate(
+  applyChanges: boolean = false,
+  options?: { filePath?: string; exceptionsPath?: string }
+) {
   console.log(`=== STUDENT MOBILE NUMBER UPDATE FROM EXCEL ===`);
   console.log(`Mode: ${applyChanges ? "APPLY (Writing to DB)" : "DRY RUN (Read Only)"}\n`);
 
-  const filePath = "/Users/swetabhsingh/Developer/IntegralProjectHub/CA321_Project Lab_Team_Formation_2026-27.xlsx";
+  const rawFilePath = (options?.filePath ?? process.env.STUDENT_MOBILES_EXCEL ?? "").trim();
+  if (!rawFilePath) {
+    throw new Error(`Missing Excel workbook path.\n\n${getUsageMessage()}`);
+  }
+
+  const filePath = path.resolve(rawFilePath);
   if (!fs.existsSync(filePath)) {
     throw new Error(`Excel file not found at: ${filePath}`);
   }
+
+  const rawExceptionsPath = (options?.exceptionsPath ?? process.env.STUDENT_MOBILES_EXCEPTIONS ?? "").trim();
+  const { disambiguations, overrides } = loadExceptionsConfig(rawExceptionsPath || undefined);
 
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(fs.readFileSync(filePath));
@@ -78,15 +174,9 @@ export async function runMobileUpdate(applyChanges: boolean = false) {
 
       if (!cleanMobile) continue;
 
-      // Handle the 3 disambiguations where the Excel file had an enrollment typo in one row:
-      if (rawEnroll === '2400101960' && !rawName.toLowerCase().includes('hammad')) {
-        continue; // Hammad Afraz is the true owner of 2400101960 in DB
-      }
-      if (rawEnroll === '2400101894' && !rawName.toLowerCase().includes('nafees')) {
-        continue; // Nafees khan is the true owner of 2400101894 in DB
-      }
-      if (rawEnroll === '2400104148' && !rawName.toLowerCase().includes('ovais')) {
-        continue; // Mohammad Ovais is the true owner of 2400104148 in DB
+      const requiredNameSubstring = disambiguations.get(rawEnroll);
+      if (requiredNameSubstring && !rawName.toLowerCase().includes(requiredNameSubstring)) {
+        continue;
       }
 
       enrollmentToMobileMap.set(rawEnroll, {
@@ -97,12 +187,10 @@ export async function runMobileUpdate(applyChanges: boolean = false) {
     }
   }
 
-  // Also map Hera Fatima to her correct enrollment number (2400103612 in DB)
-  enrollmentToMobileMap.set('2400103612', {
-    mobile: normalizeMobile('7275121578')!,
-    name: 'Hera fatima',
-    sheet: 'Group-C'
-  });
+  // Apply optional external overrides loaded from JSON (keeps PII out of version control)
+  for (const [enroll, entry] of overrides.entries()) {
+    enrollmentToMobileMap.set(enroll, entry);
+  }
 
   console.log(`Discovered ${enrollmentToMobileMap.size} valid student mobile mappings from Excel.\n`);
 
@@ -204,10 +292,28 @@ export async function runMobileUpdate(applyChanges: boolean = false) {
 }
 
 // Execute if run directly
-const isApply = process.argv.includes("--apply");
-runMobileUpdate(isApply)
+const cliArgs = process.argv.slice(2);
+if (cliArgs.includes("--help") || cliArgs.includes("-h")) {
+  console.log(getUsageMessage());
+  process.exit(0);
+}
+
+const isApply = cliArgs.includes("--apply");
+const fileFlag = cliArgs.find((arg) => arg.startsWith("--file="));
+const exceptionsFlag = cliArgs.find((arg) => arg.startsWith("--exceptions="));
+const positionalFile = cliArgs.find((arg) => !arg.startsWith("-"));
+
+const cliFilePath =
+  fileFlag !== undefined ? fileFlag.slice("--file=".length) : positionalFile;
+const cliExceptionsPath =
+  exceptionsFlag !== undefined ? exceptionsFlag.slice("--exceptions=".length) : undefined;
+
+runMobileUpdate(isApply, {
+  filePath: cliFilePath || process.env.STUDENT_MOBILES_EXCEL,
+  exceptionsPath: cliExceptionsPath || process.env.STUDENT_MOBILES_EXCEPTIONS,
+})
   .then(() => process.exit(0))
   .catch((err) => {
-    console.error("Execution failed:", err);
+    console.error("Execution failed:", err instanceof Error ? err.message : err);
     process.exit(1);
   });

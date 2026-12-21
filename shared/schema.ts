@@ -146,7 +146,9 @@ export const projectAssessments = pgTable("project_assessments", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-export const insertProjectAssessmentSchema = createInsertSchema(projectAssessments).omit({
+export const insertProjectAssessmentSchema = createInsertSchema(projectAssessments, {
+  score: z.number().int("Score must be an integer").min(0, "Score must be at least 0").max(100, "Score cannot exceed 100"),
+}).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -485,7 +487,12 @@ export const githubProfileSchema = z.object({
     .string()
     .trim()
     .optional()
-    .or(z.literal("")),
+    .nullable()
+    .or(z.literal(""))
+    .refine(
+      (val) => !val || /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\/?$/i.test(val),
+      "Profile URL must be a valid https:// GitHub profile link (e.g. https://github.com/username)"
+    ),
   githubRepoUrl: z
     .string()
     .trim()
@@ -525,7 +532,7 @@ export function normalizeGithubProfile(input: {
   let resolvedProfileUrl = canonicalProfileUrl;
   if (parsed.githubProfileUrl) {
     const rawUrl = parsed.githubProfileUrl.trim();
-    if (/^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9-]+(\/)?$/i.test(rawUrl)) {
+    if (/^https:\/\/(www\.)?github\.com\/[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\/?$/i.test(rawUrl)) {
       resolvedProfileUrl = rawUrl.replace(/\/$/, "");
     }
   }

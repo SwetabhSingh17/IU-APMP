@@ -1,4 +1,4 @@
-import { Router, Request, Response } from "express";
+import express, { Router, Request, Response } from "express";
 import { DBStorage } from "../db-storage";
 import { UserRole, IOnboardingProgress, normalizeGithubProfile } from "@shared/schema";
 import { requireRole, comparePasswords, hashPassword } from "../auth";
@@ -23,18 +23,56 @@ const upload = multer({
     },
 });
 
+const ENROLLMENT_CONFLICT_DOMAIN_ERRORS = [
+    /^New enrollment number cannot be empty$/,
+    /^Student record not found$/,
+    /^Only student accounts have enrollment numbers$/,
+    /^Enrollment number .+ is already assigned to .+$/,
+];
+
+const SUPERVISOR_CONFLICT_DOMAIN_ERRORS = [
+    /^Project team with ID \d+ not found$/,
+    /^No target supervisor specified to resolve this conflict$/,
+    /^The selected user is not a valid faculty supervisor$/,
+    /^No accepted members found in this group$/,
+    /^Project topic ID \d+ not found$/,
+];
+
+function isKnownDomainError(error: any, patterns: RegExp[]): error is Error {
+    return (
+        error instanceof Error &&
+        typeof (error as any).code === "undefined" &&
+        typeof (error as any).severity === "undefined" &&
+        patterns.some((pattern) => pattern.test(error.message))
+    );
+}
+
+function parseOptionalCourseFilter(raw: unknown): "BCA" | "MCA" | undefined | null {
+    if (raw === undefined || raw === null || raw === "") return undefined;
+    if (typeof raw !== "string") return null;
+    const normalized = raw.trim().toUpperCase();
+    if (!normalized) return undefined;
+    if (normalized === "BCA" || normalized === "MCA") return normalized;
+    return null;
+}
+
 export function registerAdminRoutes(router: Router, storage: DBStorage) {
     // User Management: returns all users when no pagination params are sent (or limit=all),
     // and returns paginated results when page/limit are provided.
     router.get("/api/users", requireRole([UserRole.ADMIN, UserRole.COORDINATOR]), async (req: Request, res: Response) => {
         try {
-            const course = req.query.course as string | undefined;
+            const course = parseOptionalCourseFilter(req.query.course);
+            if (course === null) {
+                return res.status(400).json({ message: "Course must be either BCA or MCA" });
+            }
             const pageParam = req.query.page as string | undefined;
             const limitParam = req.query.limit as string | undefined;
 
             if (pageParam || (limitParam && limitParam !== "all")) {
-                const page = parseInt(pageParam || "1") || 1;
-                const limit = parseInt(limitParam || "50") || 50;
+                const rawPage = Number.parseInt(pageParam || "1", 10);
+                const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
+                const rawLimit = Number.parseInt(limitParam || "50", 10);
+                const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(rawLimit, 100) : 50;
                 const paginatedUsers = await storage.getPaginatedUsers(page, limit, course);
                 const data = paginatedUsers.data.map(({ password, ...user }) => user);
                 return res.json({ ...paginatedUsers, data });
@@ -51,6 +89,7 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                 totalPages: 1
             });
         } catch (error) {
+            console.error("Failed to fetch users:", error);
             res.status(500).json({ message: "Failed to fetch users" });
         }
     });
@@ -58,7 +97,10 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
     // Supervisor Management Summary (Admin and Coordinator)
     router.get("/api/admin/supervisors-summary", requireRole([UserRole.ADMIN, UserRole.COORDINATOR]), async (req: Request, res: Response) => {
         try {
-            const course = req.query.course as string | undefined;
+            const course = parseOptionalCourseFilter(req.query.course);
+            if (course === null) {
+                return res.status(400).json({ message: "Course must be either BCA or MCA" });
+            }
             const summary = await storage.getSupervisorsSummary(course);
             res.json(summary);
         } catch (error) {
@@ -135,7 +177,12 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
     });
 
     // Import/Restore Database (Supports SSE streaming, JSON body, and multipart upload for ZIP or JSON)
-    router.post("/api/admin/import", requireRole([UserRole.ADMIN]), upload.single("file"), async (req: Request, res: Response) => {
+    router.post(
+        "/api/admin/import",
+        requireRole([UserRole.ADMIN]),
+        express.json({ limit: "25mb" }),
+        upload.single("file"),
+        async (req: Request, res: Response) => {
         if (!isAuthenticatedRequest(req)) {
             return res.status(401).json({ message: "Unauthorized" });
         }
@@ -207,7 +254,7 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
             }
         } catch (error: any) {
             console.error("Import failed:", error);
-            const errorMessage = error.message || "Failed to import database";
+            const errorMessage = "Failed to import database";
             if (isStream) {
                 res.write(`data: ${JSON.stringify({
                     error: true,
@@ -322,7 +369,10 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
             });
         } catch (error: any) {
             console.error("Failed to resolve enrollment conflict:", error);
-            res.status(400).json({ message: error.message || "Failed to resolve enrollment conflict", code: "RESOLVE_FAILED" });
+            if (isKnownDomainError(error, ENROLLMENT_CONFLICT_DOMAIN_ERRORS)) {
+                return res.status(400).json({ message: error.message, code: "RESOLVE_FAILED" });
+            }
+            res.status(500).json({ message: "Failed to resolve enrollment conflict", code: "RESOLVE_FAILED" });
         }
     });
 
@@ -370,7 +420,10 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
             res.json(result);
         } catch (error: any) {
             console.error("Failed to resolve supervisor conflict:", error);
-            res.status(400).json({ message: error.message || "Failed to resolve supervisor conflict", code: "RESOLVE_FAILED" });
+            if (isKnownDomainError(error, SUPERVISOR_CONFLICT_DOMAIN_ERRORS)) {
+                return res.status(400).json({ message: error.message, code: "RESOLVE_FAILED" });
+            }
+            res.status(500).json({ message: "Failed to resolve supervisor conflict", code: "RESOLVE_FAILED" });
         }
     });
 
@@ -501,7 +554,7 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                     code: "DUPLICATE_ENTRY"
                 });
             }
-            res.status(500).json({ message: error?.message || "Failed to create user" });
+            res.status(500).json({ message: "Failed to create user" });
         }
     });
 
@@ -705,7 +758,7 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                     code: "DUPLICATE_ENTRY"
                 });
             }
-            res.status(500).json({ message: error?.message || "Failed to update user" });
+            res.status(500).json({ message: "Failed to update user" });
         }
     });
 
@@ -770,23 +823,25 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
             let defaultType = "";
 
             if (targetUser.role === UserRole.STUDENT) {
-                defaultPassword = targetUser.enrollmentNumber || targetUser.username;
+                const enrollment = typeof targetUser.enrollmentNumber === "string" ? targetUser.enrollmentNumber.trim() : "";
                 defaultType = "Enrollment Number";
-                if (!defaultPassword) {
+                if (!enrollment) {
                     return res.status(400).json({
                         message: "Cannot reset password: user has no enrollment number configured",
                         code: "NO_DEFAULT_CREDENTIAL"
                     });
                 }
+                defaultPassword = enrollment;
             } else if (targetUser.role === UserRole.SUPERVISOR) {
-                defaultPassword = targetUser.empId || targetUser.username;
+                const empId = typeof targetUser.empId === "string" ? targetUser.empId.trim() : "";
                 defaultType = "Employee ID";
-                if (!defaultPassword) {
+                if (!empId) {
                     return res.status(400).json({
                         message: "Cannot reset password: user has no Employee ID configured",
                         code: "NO_DEFAULT_CREDENTIAL"
                     });
                 }
+                defaultPassword = empId;
             } else {
                 return res.status(400).json({
                     message: "Default password reset is only supported for students (Enrollment Number) and supervisors (Employee ID)",
@@ -795,7 +850,7 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
             }
 
             // Hash the default password and set forcePasswordReset: true so user is prompted to change it on next login
-            const hashedPassword = await hashPassword(defaultPassword.trim());
+            const hashedPassword = await hashPassword(defaultPassword);
             const updatedUser = await storage.updateUser(userId, {
                 password: hashedPassword,
                 forcePasswordReset: true,
@@ -815,7 +870,7 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
 
             const { password, ...userWithoutPassword } = updatedUser || targetUser;
             res.status(200).json({
-                message: `Password successfully reset to default ${defaultType} (${defaultPassword}). The user will be required to set a new password on their next login.`,
+                message: `Password successfully reset to default ${defaultType}. The user will be required to set a new password on their next login.`,
                 code: "PASSWORD_RESET_DEFAULT_SUCCESS",
                 defaultType,
                 user: userWithoutPassword,
@@ -877,8 +932,8 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                     return res.status(400).json({ message: errMsg });
                 }
 
-                const targetCourse = req.body.course as "BCA" | "MCA";
-                if (!targetCourse || !["BCA", "MCA"].includes(targetCourse)) {
+                const targetCourseRaw = typeof req.body.course === "string" ? req.body.course.trim().toUpperCase() : "";
+                if (targetCourseRaw !== "BCA" && targetCourseRaw !== "MCA") {
                     const errMsg = "Target academic program (BCA or MCA) is required for strict data isolation";
                     if (isStreaming) {
                         sendProgress({ stage: "error", percent: 100, message: errMsg });
@@ -886,6 +941,7 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                     }
                     return res.status(400).json({ message: errMsg });
                 }
+                const targetCourse = targetCourseRaw as "BCA" | "MCA";
 
                 sendProgress({
                     stage: "parsing",
@@ -937,7 +993,7 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                 }
             } catch (error: any) {
                 console.error("Error during bulk onboarding:", error);
-                const errMsg = `Failed to process Excel file: ${error.message || "Internal server error"}`;
+                const errMsg = "Failed to process Excel file. Please check the workbook format and try again.";
                 if (isStreaming) {
                     sendProgress({ stage: "error", percent: 100, message: errMsg });
                     return res.end();
@@ -1034,7 +1090,7 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                 }
             } catch (error: any) {
                 console.error("Error during supervisor bulk onboarding:", error);
-                const errMsg = `Failed to process supervisor file: ${error.message || "Internal server error"}`;
+                const errMsg = "Failed to process supervisor file. Please check the workbook format and try again.";
                 if (isStreaming) {
                     sendProgress({ stage: "error", percent: 100, message: errMsg });
                     return res.end();
@@ -1083,7 +1139,19 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                     return res.status(400).json({ message: "No Excel file was uploaded." });
                 }
 
-                const course = (req.body.course as string || "BCA").trim().toUpperCase();
+                const course = typeof req.body.course === "string" ? req.body.course.trim().toUpperCase() : "";
+                if (course !== "BCA" && course !== "MCA") {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Target academic program (BCA or MCA) is required.",
+                        totalRows: 0,
+                        matchedSupervisors: 0,
+                        unmatchedSupervisors: 0,
+                        totalTopicsCreated: 0,
+                        successRecords: [],
+                        failureRecords: [],
+                    });
+                }
                 const autoApprove = req.body.autoApprove !== "false";
 
                 // 1. Parse Excel file containing faculty submissions
@@ -1111,7 +1179,7 @@ export function registerAdminRoutes(router: Router, storage: DBStorage) {
                 console.error("Error during project topic bulk upload:", error);
                 return res.status(500).json({
                     success: false,
-                    message: `Internal server error during topic bulk upload: ${error.message || error}`,
+                    message: "Internal server error during topic bulk upload.",
                 });
             }
         }
