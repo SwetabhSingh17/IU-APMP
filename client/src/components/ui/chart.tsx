@@ -65,37 +65,103 @@ const ChartContainer = React.forwardRef<
 })
 ChartContainer.displayName = "Chart"
 
+const SAFE_CSS_IDENT_REGEX = /^[a-zA-Z0-9_-]+$/
+const SAFE_HEX_COLOR_REGEX = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
+const SAFE_NAMED_COLOR_REGEX = /^[a-zA-Z]+$/
+const SAFE_CSS_COLOR_FUNC_REGEX =
+  /^(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix|var)\([a-zA-Z0-9\s.,%/+\-()]*\)$/i
+const ALLOWED_CSS_COLOR_FUNCTIONS = new Set([
+  "rgb(",
+  "rgba(",
+  "hsl(",
+  "hsla(",
+  "hwb(",
+  "lab(",
+  "lch(",
+  "oklab(",
+  "oklch(",
+  "color(",
+  "color-mix(",
+  "var(",
+])
+
+function hasBalancedParens(value: string): boolean {
+  let depth = 0
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i]
+    if (ch === "(") depth++
+    else if (ch === ")") {
+      depth--
+      if (depth < 0) return false
+    }
+  }
+  return depth === 0
+}
+
+function sanitizeCssColor(value?: string): string | null {
+  if (typeof value !== "string") return null
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.length > 128) return null
+  if (trimmed.includes("/*") || trimmed.includes("*/") || trimmed.includes("//")) {
+    return null
+  }
+  if (SAFE_HEX_COLOR_REGEX.test(trimmed) || SAFE_NAMED_COLOR_REGEX.test(trimmed)) {
+    return trimmed
+  }
+  if (SAFE_CSS_COLOR_FUNC_REGEX.test(trimmed) && hasBalancedParens(trimmed)) {
+    const fnMatches = trimmed.match(/([a-zA-Z-]+)\s*\(/g) || []
+    const allFnsAllowed =
+      fnMatches.length > 0 &&
+      fnMatches.every((m) =>
+        ALLOWED_CSS_COLOR_FUNCTIONS.has(m.replace(/\s+/g, "").toLowerCase())
+      )
+    if (allFnsAllowed) {
+      return trimmed
+    }
+  }
+  return null
+}
+
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+  if (!SAFE_CSS_IDENT_REGEX.test(id)) {
+    return null
+  }
+
   const colorConfig = Object.entries(config).filter(
-    ([_, config]) => config.theme || config.color
+    ([key, itemConfig]) =>
+      SAFE_CSS_IDENT_REGEX.test(key) && (itemConfig.theme || itemConfig.color)
   )
 
   if (!colorConfig.length) {
     return null
   }
 
-  return (
-    <style
-      dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(
-            ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color =
-      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
-      itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
-  })
-  .join("\n")}
-}
-`
-          )
-          .join("\n"),
-      }}
-    />
-  )
+  const css = Object.entries(THEMES)
+    .map(([theme, prefix]) => {
+      const declarations = colorConfig
+        .map(([key, itemConfig]) => {
+          const rawColor =
+            itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
+            itemConfig.color
+          const safeColor = sanitizeCssColor(rawColor)
+          return safeColor ? `  --color-${key}: ${safeColor};` : null
+        })
+        .filter((line): line is string => Boolean(line))
+
+      if (!declarations.length) {
+        return null
+      }
+
+      return `${prefix} [data-chart="${id}"] {\n${declarations.join("\n")}\n}`
+    })
+    .filter((block): block is string => Boolean(block))
+    .join("\n")
+
+  if (!css) {
+    return null
+  }
+
+  return <style dangerouslySetInnerHTML={{ __html: css }} />
 }
 
 const ChartTooltip = RechartsPrimitive.Tooltip

@@ -11,11 +11,23 @@ interface GitHubBadgeProps {
   className?: string;
 }
 
-function getSafeGithubUrl(url?: string | null, fallbackUsername?: string | null): string | null {
-  const candidate = (url || (fallbackUsername ? `https://github.com/${fallbackUsername}` : "")).trim();
+export function getSafeGithubUrl(url?: string | null, fallbackUsername?: string | null): string | null {
+  const candidate = (url || (fallbackUsername ? `https://github.com/${encodeURIComponent(fallbackUsername)}` : "")).trim();
   if (!candidate) return null;
-  if (/^https?:\/\/(www\.)?github\.com\/.+/i.test(candidate)) {
-    return candidate;
+  try {
+    const parsed = new URL(candidate);
+    const hostname = parsed.hostname.toLowerCase();
+    if (
+      parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      (hostname === "github.com" || hostname === "www.github.com") &&
+      parsed.pathname.length > 1
+    ) {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
   }
   return null;
 }

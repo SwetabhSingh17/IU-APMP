@@ -127,10 +127,17 @@ async function runSeed() {
         await selectTopic('stu_9', 'F'); // Group Delta
         await selectTopic('stu_11', 'G'); // Group Epsilon
 
-        console.log('\n✨ Seed Complete! Generating AccDet.txt...');
-        let out = '=== SYSTEM ACCOUNTS ===\n';
-        for (const [k, u] of Object.entries(USERS)) out += `${u.username} | ${u.password} | ${u.role} | ${u.course || 'N/A'}\n`;
-        await fs.writeFile('AccDet.txt', out);
+        const accountCount = Object.keys(USERS).length;
+        if (process.env.WRITE_SEED_CREDENTIALS_FILE === 'true') {
+            let out = '=== SYSTEM ACCOUNTS ===\n';
+            for (const u of Object.values(USERS)) {
+                out += `${u.username} | ${u.password} | ${u.role} | ${u.course || 'N/A'}\n`;
+            }
+            await fs.writeFile('AccDet.txt', out, { mode: 0o600 });
+            console.log(`\n✨ Seed Complete! Wrote ${accountCount} account entries to AccDet.txt (mode 0600).`);
+        } else {
+            console.log(`\n✨ Seed Complete! Provisioned ${accountCount} accounts. Skipping AccDet.txt (set WRITE_SEED_CREDENTIALS_FILE=true to opt in).`);
+        }
     } catch (e: any) {
         console.error('Seed Script Failed:', e);
         process.exit(1);

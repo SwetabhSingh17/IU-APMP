@@ -1,15 +1,16 @@
 import 'dotenv/config';
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import { promisify } from 'util';
 import * as path from 'path';
 import * as fs from 'fs/promises';
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 // Parse command line arguments
 const args = process.argv.slice(2);
 const schemaOnly = args.includes('--schema-only');
-const outputPath = args.find(arg => arg.startsWith('--output='))?.split('=')[1];
+const outputArg = args.find(arg => arg.startsWith('--output='));
+const outputPath = outputArg !== undefined ? outputArg.slice('--output='.length) : undefined;
 
 // Get database configuration from environment variables
 const dbConfig = {
@@ -20,6 +21,39 @@ const dbConfig = {
   password: process.env.DB_PASSWORD || '',
 };
 
+function resolveBackupOutputPath(backupsDir: string, customOutput: string | undefined, isSchemaOnly: boolean): string {
+  const resolvedBackupsDir = path.resolve(backupsDir);
+  let filename: string;
+
+  if (customOutput !== undefined) {
+    const trimmed = customOutput.trim();
+    const baseName = path.basename(trimmed);
+    if (
+      !trimmed ||
+      trimmed !== baseName ||
+      baseName === '.' ||
+      baseName === '..' ||
+      trimmed.includes('/') ||
+      trimmed.includes('\\')
+    ) {
+      throw new Error(
+        `Invalid --output filename "${customOutput}". Provide a simple filename without path separators or traversal.`
+      );
+    }
+    filename = baseName;
+  } else {
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T').join('_').split('.')[0];
+    filename = `backup_${isSchemaOnly ? 'schema_' : ''}${timestamp}.sql`;
+  }
+
+  const filepath = path.resolve(resolvedBackupsDir, filename);
+  const rel = path.relative(resolvedBackupsDir, filepath);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || path.dirname(filepath) !== resolvedBackupsDir) {
+    throw new Error(`Output path must remain inside ${resolvedBackupsDir}`);
+  }
+  return filepath;
+}
+
 async function createBackup() {
   try {
     console.log('🔄 Creating database backup...');
@@ -27,32 +61,32 @@ async function createBackup() {
     console.log(`   Mode: ${schemaOnly ? 'Schema Only' : 'Full Backup (Schema + Data)'}`);
 
     // Create backups directory if it doesn't exist
-    const backupsDir = path.join(process.cwd(), 'database', 'backups');
-    await fs.mkdir(backupsDir, { recursive: true });
+    const backupsDir = path.resolve(process.cwd(), 'database', 'backups');
+    await fs.mkdir(backupsDir, { recursive: true, mode: 0o700 });
 
-    // Generate filename with timestamp
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T').join('_').split('.')[0];
-    const filename = outputPath || `backup_${schemaOnly ? 'schema_' : ''}${timestamp}.sql`;
-    const filepath = path.join(backupsDir, filename);
+    // Resolve and validate output path stays inside backupsDir
+    const filepath = resolveBackupOutputPath(backupsDir, outputPath, schemaOnly);
 
-    // Build pg_dump command
-    const pgDumpCmd = [
-      'pg_dump',
+    // Build pg_dump argument array (no shell interpolation)
+    const pgDumpArgs = [
       '-h', dbConfig.host,
       '-p', dbConfig.port,
       '-U', dbConfig.user,
       '-d', dbConfig.database,
-      schemaOnly ? '--schema-only' : '',
+      ...(schemaOnly ? ['--schema-only'] : []),
       '--no-owner',
       '--no-acl',
-      '-f', filepath
-    ].filter(Boolean).join(' ');
+      '-f', filepath,
+    ];
 
-    // Set password as environment variable
+    // Set password via environment variable
     const env = { ...process.env, PGPASSWORD: dbConfig.password };
 
-    // Execute pg_dump
-    await execAsync(pgDumpCmd, { env });
+    // Execute pg_dump without shell
+    await execFileAsync('pg_dump', pgDumpArgs, { env, shell: false });
+
+    // Restrict backup file permissions to owner read/write only
+    await fs.chmod(filepath, 0o600);
 
     // Get file size
     const stats = await fs.stat(filepath);

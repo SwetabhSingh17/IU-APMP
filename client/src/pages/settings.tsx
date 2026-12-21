@@ -36,7 +36,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { extractGithubUsername, githubProfileSchema, type GithubProfileFormValues } from "@shared/schema";
-import { GitHubBadge } from "@/components/github-badge";
+import { GitHubBadge, getSafeGithubUrl } from "@/components/github-badge";
 
 const profileFormSchema = z.object({
   prefix: z.string().optional(),
@@ -619,9 +619,9 @@ export default function Settings() {
                                 value={field.value || ""}
                               />
                             </FormControl>
-                            {field.value && /^https?:\/\/(www\.)?github\.com\/.+/i.test(field.value) && (
+                            {getSafeGithubUrl(field.value) && (
                               <a
-                                href={field.value}
+                                href={getSafeGithubUrl(field.value) || undefined}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label="Open GitHub profile"
