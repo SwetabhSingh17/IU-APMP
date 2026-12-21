@@ -60,7 +60,7 @@ APMS is a comprehensive web-based project management system for educational inst
 
 9. **Institutional Branding & Registration Gate**: Features official institutional branding (`Department_Logo.png`), standardized University typography headers, creator attributions, and a registration closed overlay on the authentication screen (`IS_REGISTRATION_OPEN = false`).
 
-10. **Authentication Route Consolidation & Password Migration**: All user mutation routes (`POST`, `PATCH`, `DELETE`) are consolidated into `server/routes/admin.ts`. Legacy plaintext passwords are automatically upgraded to scrypt hashes on login, and standardized machine-readable error codes (`USER_NOT_FOUND`, `INVALID_PASSWORD`, `ACCOUNT_DEACTIVATED`, etc.) provide clean telemetry.
+10. **Authentication Route Consolidation & Strict Scrypt Verification**: All user mutation routes (`POST`, `PATCH`, `DELETE`) are consolidated into `server/routes/admin.ts`. Since `v2.4.3`, `comparePasswords()` strictly rejects non-scrypt strings with zero plaintext fallback. Since `v2.4.4`, failed logins return uniform `401` `{ message: "Invalid username or password", code: "INVALID_CREDENTIALS" }` responses, `deserializeUser` rejects soft-deleted accounts, and password changes (`min(8).max(128)`) regenerate the session and revoke other active PostgreSQL sessions via `DBStorage.revokeUserSessions()`.
 
 11. **Enrollment Conflict Detection & Interactive Resolution UI**: Multiple students erroneously assigned the same university enrollment number are automatically detected via `GET /api/admin/enrollment-conflicts`. Both the main Dashboard and `/user-management` display alert cards with live conflict metrics. In `/user-management`, conflicted students are visually highlighted with amber accents, given a dedicated "Conflicts" tab with inline resolution, and supported by a resolution modal (`POST /api/admin/resolve-enrollment-conflict`) that safely updates both enrollment numbers and login credentials without data loss.
 
@@ -162,6 +162,12 @@ APMS is a comprehensive web-based project management system for educational inst
     - Added reusable pill-shaped `client/src/components/ui/search-bar.tsx` across all 19 search inputs (plus `command.tsx`). Standardized `input.tsx` (`rounded-full h-12`), `textarea.tsx` (`rounded-3xl`), `button.tsx` (pill variants + `fab`), `select.tsx`, `tabs.tsx`, `card.tsx`, `table.tsx`, dialogs, sheets, toasts, and form controls.
     - Overhauled `main-layout.tsx`, `header.tsx`, `sidebar.tsx`, `dashboard.tsx`, `stats-card.tsx`, `system-management.tsx` (balanced 2×2 equal-height grid), `settings.tsx` (icon tabs, grouped read-only fields, password visibility toggles, tonal notification rows), `auth-page.tsx`, and `not-found.tsx`, and normalized cards, spacing, icons, `DialogFooter` gaps, and tonal pills across 20 pages and shared modals.
 
+33. **Medium & Low Security Hardening Patch (v2.4.4)**:
+    - Enabled production-safe Helmet CSP (`ENABLE_HSTS`-gated `upgradeInsecureRequests`), `CORP: same-origin`, `1mb` global `express.json()` limit (route-level `25mb` on `POST /api/admin/import` after RBAC), centralized error handler, restricted Vite `allowedHosts` (`ALLOWED_HOSTS` env), and removed `process.exit(1)` from `customLogger.error`.
+    - Hardened `server/auth.ts` (`isDeleted` rejection, `/api/user/profile` removed from `forcePasswordReset`, uniform `INVALID_CREDENTIALS` login errors, strict Zod profile & `8..128` password changes with session rotation + `DBStorage.revokeUserSessions()`) and fixed legacy `POST /auth/logout`; aligned client password bounds in `settings.tsx` and `force-password-reset-modal.tsx`.
+    - Locked `GET /api/students` (and student `canViewGithub`), `GET /api/stats` (+ 10s non-PII `baseStats` cache), and `GET /api/activities` strictly to `req.user.course`; hardened `topics.ts`, `groups.ts`, `projects.ts`, `users.ts`, `admin.ts`, and `shared/schema.ts` (`score` `0..100`, `https://` GitHub URLs, deduplicated group members, course isolation, supervisor delete/direct-topic checks, clamped pagination, sanitized errors & admin reset responses).
+    - Added server Excel formula neutralization across `generateExcelReport()` and `ws1`–`ws8`, `0o700`/`0o600` backup permissions, `generateSqlDump()` escaping & `getTableColumns()` snake_case mapping, `execFile` CLI backup/restore scripts with path/symlink containment, PII removal from `update_student_mobiles_from_excel.ts`, opt-in `WRITE_SEED_CREDENTIALS_FILE=true` in `seed_test_data.ts`, `https:`-only `getSafeGithubUrl()`, and `ChartStyle` CSS sanitization.
+
 ---
 
 ## 2. Technology Stack
@@ -216,7 +222,7 @@ APMS/
     ├── verify_backup_and_excel_export.ts            # Backup, topological restore & university Excel export suite (npm run test:backup)
     ├── verify_supervisor_conflict_and_pugid_fix.ts  # Supervisor conflict loop, advisory PUGID locking & single-group constraint suite (npm run test:conflicts)
     ├── verify_user_project_status.ts                # Dynamic student project status badges & supervisor metrics suite (npm run test:user-status)
-    ├── update_student_mobiles_from_excel.ts         # Ingests student mobiles from official CA321 roster
+    ├── update_student_mobiles_from_excel.ts         # CLI/env-driven student mobile backfill (no hardcoded PII)
     └── e2e_verify.ts                                # End-to-end integration test suite (npm run test:e2e)
 ```
 

@@ -3,25 +3,25 @@ gsd_state_version: '1.0'
 status: active
 progress:
   total_phases: 6
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 12
-  completed_plans: 8
-  percent: 67
+  completed_plans: 10
+  percent: 83
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-10-06)
+See: .planning/PROJECT.md (updated 2026-12-21)
 
 **Core value:** Streamline and govern the academic project lifecycle with strict course isolation (BCA vs MCA), balanced faculty mentorship workload limits, and transparent real-time status reflection across all departmental stakeholders.
-**Current focus:** Milestone v2.4.3 Complete (Critical & High Security Patch)
+**Current focus:** Milestone v2.4.4 Complete (Medium & Low Security Hardening Patch)
 
 ## Current Position
 
-Milestone: v2.4.3 (Active Release)
-Last activity: 2026-12-21 — Completed v2.4.3 security patch (`npm audit`: `56`→`22` / `0` critical, `drizzle-orm@0.45.4`, `vite@6.4.6`, `start-network.sh` production mode, untracked `winenv`/`AccDet.txt`, removed plaintext password fallback, client `xlsx`→`exceljs` w/ formula neutralization)
+Milestone: v2.4.4 (Active Release)
+Last activity: 2026-12-21 — Completed v2.4.4 security hardening swarm (CSP/CORP, `1mb` global JSON limit, global error handler, session rotation/`revokeUserSessions`, `isDeleted` & `forcePasswordReset` guards, uniform `INVALID_CREDENTIALS`, strict Zod schemas, course/GitHub isolation, `stats` 10s cache, Excel neutralization, `0o600` backups, `generateSqlDump` mapping, `execFile` CLI scripts, PII removal, `ChartStyle` sanitization)
 
 ## Performance Metrics
 
@@ -34,7 +34,7 @@ Last activity: 2026-12-21 — Completed v2.4.3 security patch (`npm audit`: `56`
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 1. IU-APMP Renaming, A-Z Backup, Topological Restore & Multi-Page Excel Export | 4/4 | 100% | Completed |
-| 2. Security Hardening & Registration Controls | 0/2 | - | - |
+| 2. Security Hardening & Registration Controls | 2/2 | 100% | Completed (v2.4.1–v2.4.4) |
 | 3. Live Activity & Audit Trail | 1/1 | 100% | Completed |
 | 4. Architecture Modularity & Clean Services | 1/2 | 50% | In Progress |
 | 5. Multi-Word Search & Indexed Search Engine | 2/2 | 100% | Completed |

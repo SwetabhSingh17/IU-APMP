@@ -1,6 +1,6 @@
 # Project File Purpose Index (`file.purpose.md`)
 
-> Complete index of every tracked file in **IU-APMP** (`v2.4.3`).
+> Complete index of every tracked file in **IU-APMP** (`v2.4.4`).
 > **Total Files Indexed:** `218` | **Last Synced:** `2026-12-21`
 > **Format:** `Folder Name > File Name > What it does`
 > **Linked Docs:** [memory.md](./memory.md) | [VERSION.md](./VERSION.md) | [Fixes_required.md](./Fixes_required.md)
@@ -27,7 +27,7 @@
 - `(root)` > `file.purpose.md` > Complete file-by-file directory index (Folder > File > Purpose) covering every repository file.
 - `(root)` > `memory.md` > Token-saving high-density AI project memory snapshot linked to VERSION.md.
 - `(root)` > `package-lock.json` > Locked npm dependency tree for reproducible installs.
-- `(root)` > `package.json` > Project metadata, version (2.4.3), npm scripts, and dependency declarations.
+- `(root)` > `package.json` > Project metadata, version (2.4.4), npm scripts, and dependency declarations.
 - `(root)` > `postcss.config.js` > PostCSS configuration enabling Tailwind CSS and Autoprefixer.
 - `(root)` > `start-network.sh` > macOS/Linux LAN launcher (builds and serves in NODE_ENV=production since v2.4.3).
 - `(root)` > `start_server.bat` > Windows server bootstrap script checking DB and launching IU-APMP.
@@ -126,7 +126,7 @@
 
 - `client/src/components` > `ErrorBoundary.tsx` > React error boundary catching runtime crashes and displaying fallback UI.
 - `client/src/components` > `create-team-dialog.tsx` > Dialog allowing students or staff to create a new project team with optional supervisor.
-- `client/src/components` > `github-badge.tsx` > Reusable Material You pill badge linking validated GitHub profiles and project repos.
+- `client/src/components` > `github-badge.tsx` > Reusable Material You pill badge exporting hardened `getSafeGithubUrl()` (`https:` + `github.com`/`www.github.com` only).
 - `client/src/components` > `manage-members-dialog.tsx` > Admin/Coordinator dialog to add or remove student members inside a team.
 - `client/src/components` > `student-select.tsx` > Searchable student picker using pill SearchBar for enrollment/name lookup.
 - `client/src/components` > `theme-provider.tsx` > Context managing light/dark/system theme class on documentElement and localStorage.
@@ -181,7 +181,7 @@
 - `client/src/components/ui` > `calendar.tsx` > Date picker calendar wrapper around react-day-picker.
 - `client/src/components/ui` > `card.tsx` > MD3 rounded-3xl tonal Card container with shadow-sm to shadow-md hover elevation.
 - `client/src/components/ui` > `carousel.tsx` > Embla-powered horizontal Carousel primitive.
-- `client/src/components/ui` > `chart.tsx` > Recharts wrapper/tooltip/legend helper (note: injects theme CSS via dangerouslySetInnerHTML).
+- `client/src/components/ui` > `chart.tsx` > Recharts wrapper/tooltip/legend helper with CSS identifier validation and `sanitizeCssColor()` hardening in `ChartStyle`.
 - `client/src/components/ui` > `checkbox.tsx` > MD3 styled Checkbox with rounded-5px outline and primary checked state.
 - `client/src/components/ui` > `collapsible.tsx` > Radix UI Collapsible primitive.
 - `client/src/components/ui` > `command.tsx` > cmdk command palette primitive with MD3 pill-shaped CommandInput.
@@ -258,16 +258,16 @@
 
 ## `scripts`
 
-- `scripts` > `backup_schema.ts` > CLI pg_dump wrapper script (WARNING: uses execAsync string concatenation + unvalidated --output=).
+- `scripts` > `backup_schema.ts` > CLI `pg_dump` wrapper using `execFile(..., { shell: false })`, `PGPASSWORD` env, path containment, and `0o700`/`0o600` permissions.
 - `scripts` > `delete_admin.ts` > Utility script to remove the default admin record from the database.
 - `scripts` > `e2e_verify.ts` > End-to-end integration test suite covering API workflows.
 - `scripts` > `ensure_db.ts` > Production-safe bootstrap running drizzle-kit push and ensuring default admin exists.
-- `scripts` > `restore_schema.ts` > CLI psql restore wrapper script (WARNING: uses execAsync string concatenation).
+- `scripts` > `restore_schema.ts` > CLI `psql` restore wrapper using `execFile(..., { shell: false })`, `PGPASSWORD` env, and path/symlink containment inside `database/backups`.
 - `scripts` > `seed_demo_selected_project.ts` > Seed helper assigning a demo selected project for local testing.
-- `scripts` > `seed_test_data.ts` > Seed script populating test accounts, teams, and topics for local verification.
+- `scripts` > `seed_test_data.ts` > Seed script populating test accounts, teams, and topics (credential file output opt-in via `WRITE_SEED_CREDENTIALS_FILE=true`, `0o600`).
 - `scripts` > `setup_db.ts` > Full destructive database setup script pushing schema and seeding defaults.
 - `scripts` > `test_student_topics.ts` > Manual/test script checking student topic listing endpoints.
-- `scripts` > `update_student_mobiles_from_excel.ts` > One-off mobile backfill script (WARNING: contains hardcoded student PII and local dev path).
+- `scripts` > `update_student_mobiles_from_excel.ts` > CLI/env-driven student mobile backfill utility (`STUDENT_MOBILES_EXCEL` / `STUDENT_MOBILES_EXCEPTIONS`; zero hardcoded PII).
 - `scripts` > `verify_admin_coordinator_projects.ts` > Verification script for Admin/Coordinator project listing views.
 - `scripts` > `verify_backup_and_excel_export.ts` > Automated verification suite for ZIP backup/restore and 8-sheet university Excel export.
 - `scripts` > `verify_bulk_topic_onboarding.ts` > Verification suite for bulk topic upload and sequential PUGID generation.

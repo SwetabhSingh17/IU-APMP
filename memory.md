@@ -2,7 +2,7 @@
 
 > **Token-Saving AI Context Snapshot** — Read this file FIRST instead of scanning the whole repository.
 > **Linked Version File:** [VERSION.md](./VERSION.md) | **File Directory Index:** [file.purpose.md](./file.purpose.md) | **Security Audit Backlog:** [Fixes_required.md](./Fixes_required.md)
-> **Current Version:** `v2.4.3` | **Last Synced:** `2026-12-21`
+> **Current Version:** `v2.4.4` | **Last Synced:** `2026-12-21`
 
 ---
 
@@ -100,6 +100,10 @@ Every change that updates [VERSION.md](./VERSION.md) **MUST** also update this f
 | `COOKIE_SECURE` | Set `"true"` when serving over HTTPS. |
 | `ENABLE_HSTS` | Set `"true"` to enable Helmet HSTS over HTTPS. |
 | `PORT` | HTTP/WS port (default `3000`). |
+| `ALLOWED_HOSTS` | Optional comma-separated extra hostnames allowed by Vite dev server (`vite.config.ts`). |
+| `WRITE_SEED_CREDENTIALS_FILE` | Set `"true"` to opt in to writing `AccDet.txt` (`0o600`) in `scripts/seed_test_data.ts`. |
+| `STUDENT_MOBILES_EXCEL` | Workbook path env var for `scripts/update_student_mobiles_from_excel.ts`. |
+| `STUDENT_MOBILES_EXCEPTIONS` | Optional JSON exception-mapping file path for `scripts/update_student_mobiles_from_excel.ts`. |
 | `VITE_INSTITUTION_NAME` | Optional institution subtitle displayed in sidebar. |
 
 ---
@@ -117,10 +121,10 @@ Every change that updates [VERSION.md](./VERSION.md) **MUST** also update this f
 
 ---
 
-## 9. Active Security Audit Summary (2026-12-21 — Post-v2.4.3 + Swarm Hardening; Full Details in `Fixes_required.md`)
+## 9. Active Security Audit Summary (2026-12-21 — v2.4.4; Full Details in `Fixes_required.md`)
 
 - **Patched in `v2.4.3`:** All **5 Critical** `npm audit` vulnerabilities fixed (`56` → `22` total; `16` prod w/ `0 critical`), `vite@6.4.6`, `express@4.22.3`, `ws@8.23.4`, `multer@2.5.0`, `drizzle-orm@0.45.4`, `start-network.sh` switched to production build, `winenv`/`AccDet.txt` untracked (`winenv` gitignored), plaintext password fallback removed from `server/auth.ts`, and `client/src/pages/track-progress.tsx` migrated from `xlsx` to `exceljs` with formula neutralization.
-- **Patched in Post-v2.4.3 Medium/Low Hardening Swarm:** Helmet CSP + `CORP: same-origin`, `1mb` global JSON limit (skipping `POST /api/admin/import`, route-level `25mb` after RBAC), centralized error handler, strict Zod schemas (profile, password `8..128` + client modals, notifications, topics, groups, assessment `0..100`, `https://` GitHub URLs), session regeneration + `DBStorage.revokeUserSessions()`, `isDeleted` rejection in `deserializeUser`, removed `/api/user/profile` from `forcePasswordReset` allowlist, uniform `INVALID_CREDENTIALS` login errors, fixed legacy `POST /auth/logout`, restricted Vite `allowedHosts` + removed `process.exit(1)` logger, course & GitHub PII isolation across `users`/`groups`/`stats` (+ 10s non-PII `baseStats` cache), supervisor delete & direct-topic checks, clamped pagination (`1..100`, preserving `limit=all`), sanitized route errors & reset responses, server Excel formula neutralization, `0o700`/`0o600` backup perms, `generateSqlDump` escaping & `getTableColumns()` snake_case mapping, `execFile` CLI backup/restore scripts w/ path containment, removed hardcoded PII/paths from `update_student_mobiles_from_excel.ts`, opt-in `WRITE_SEED_CREDENTIALS_FILE=true` in `seed_test_data.ts`, and `ChartStyle` CSS sanitization.
+- **Patched in `v2.4.4` (Medium/Low Hardening Swarm):** Helmet CSP + `CORP: same-origin`, `1mb` global JSON limit (skipping `POST /api/admin/import`, route-level `25mb` after RBAC), centralized error handler, strict Zod schemas (profile, password `8..128` + client modals, notifications, topics, groups, assessment `0..100`, `https://` GitHub URLs), session regeneration + `DBStorage.revokeUserSessions()`, `isDeleted` rejection in `deserializeUser`, removed `/api/user/profile` from `forcePasswordReset` allowlist, uniform `INVALID_CREDENTIALS` login errors, fixed legacy `POST /auth/logout`, restricted Vite `allowedHosts` + removed `process.exit(1)` logger, course & GitHub PII isolation across `users`/`groups`/`stats` (+ 10s non-PII `baseStats` cache), supervisor delete & direct-topic checks, clamped pagination (`1..100`, preserving `limit=all`), sanitized route errors & reset responses, server Excel formula neutralization, `0o700`/`0o600` backup perms, `generateSqlDump` escaping & `getTableColumns()` snake_case mapping, `execFile` CLI backup/restore scripts w/ path containment, removed hardcoded PII/paths from `update_student_mobiles_from_excel.ts`, opt-in `WRITE_SEED_CREDENTIALS_FILE=true` in `seed_test_data.ts`, and `ChartStyle` CSS sanitization.
 - **Remaining Highs / Operational Items (Tracked):** `xlsx@0.18.5` (server `.xls` parsers only; no npm fix), `unzipper`/`exceljs` (transitive downgrade trap), `picomatch` (`tailwindcss@3`), `zod` (`3 → 4` major migration), credential rotation / history scrub for formerly tracked `winenv` & `AccDet.txt`, plus host-level TLS proxy termination & backup encryption at rest.
 
 ---
@@ -129,7 +133,8 @@ Every change that updates [VERSION.md](./VERSION.md) **MUST** also update this f
 
 | Version | Date | Summary | Reference |
 |---|---|---|---|
-| `v2.4.3` | 2026-12-21 | Critical & High security patch: `npm audit` `56`→`22` (`0` critical), `vite@6.4.6`, `express@4.22.3`, `ws@8.23.4`, `multer@2.5.0`, `drizzle-orm@0.45.4`, `start-network.sh` production mode, untracked `winenv`/`AccDet.txt`, removed plaintext fallback in `auth.ts`, `track-progress.tsx` migrated to `exceljs` w/ formula neutralization. | [VERSION.md#version-243-current](./VERSION.md#version-243-current) |
+| `v2.4.4` | 2026-12-21 | Medium & Low security hardening patch: CSP/CORP, `1mb` global JSON limit, error handler, session rotation/`revokeUserSessions`, `isDeleted` & `forcePasswordReset` guards, uniform `INVALID_CREDENTIALS`, strict Zod (`8..128` pw, `0..100` score, `https://` GitHub), course/GitHub isolation, `stats` 10s cache, Excel neutralization, `0o600` backups, `generateSqlDump` mapping, `execFile` CLI scripts, PII removal, `ChartStyle` sanitization. | [VERSION.md#version-244-current](./VERSION.md#version-244-current) |
+| `v2.4.3` | 2026-12-21 | Critical & High security patch: `npm audit` `56`→`22` (`0` critical), `vite@6.4.6`, `express@4.22.3`, `ws@8.23.4`, `multer@2.5.0`, `drizzle-orm@0.45.4`, `start-network.sh` production mode, untracked `winenv`/`AccDet.txt`, removed plaintext fallback in `auth.ts`, `track-progress.tsx` migrated to `exceljs` w/ formula neutralization. | [VERSION.md#version-243](./VERSION.md#version-243) |
 | `v2.4.2` | 2026-12-19 | Material You (MD3) full UI overhaul (`#6750A4`, Roboto, dark mode), pill `Input` & `<SearchBar />`, System Management 2×2 grid, Settings redesign, app-wide alignment. | [VERSION.md#version-242](./VERSION.md#version-242) |
 | `v2.4.1` | 2026-12-19 | Security hardening patch: registration gate, cookie flags, `TRUST_PROXY`, `authLimiter`, `sanitizeUser`, supervisor IDOR scope, invite transactions, Coordinator escalation guard, password-confirmed imports w/ ZIP/Excel bounds, WebSocket Origin/status checks, PostgreSQL TLS. | [VERSION.md#version-241](./VERSION.md#version-241) |
 | `v2.4.0` | 2026-12-18 | Student GitHub profiles + `<GitHubBadge />`, role-tailored live dashboards (`/api/stats`, scoped `/api/activities`), picked-first `/projects` ordering, scrollable user modals. | [VERSION.md#version-240](./VERSION.md#version-240) |

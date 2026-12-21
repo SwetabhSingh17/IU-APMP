@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Integral University Academic Project Management Portal (IU-APMP v2.4.2) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
+Integral University Academic Project Management Portal (IU-APMP v2.4.4) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
 
 ## Core Value
 
@@ -40,10 +40,12 @@ Streamline and govern the academic project lifecycle with strict course isolatio
 - ✓ **ROLE-DASHBOARDS**: Role-tailored live widgets (`/api/stats`, scoped `/api/activities`) for Admin, Coordinator, Supervisor, and Student + picked-first supervisor topic sorting + scrollable macOS/Safari user modals — validated (v2.4.0)
 - ✓ **SECURITY-PATCH-241**: Server-side registration gate, scrypt verification, `sanitizeUser` PII stripping, supervisor IDOR scoping, transactional group invites, Coordinator escalation guards, password-confirmed backup imports with ZIP/Excel bounds, WebSocket Origin/status checks, explicit cookie flags, conditional `trust proxy`, `ADMIN_INITIAL_PASSWORD` override, and verified PostgreSQL TLS — validated (v2.4.1)
 - ✓ **MATERIAL-YOU-UI**: Full Material You (MD3) design system overhaul (`#6750A4` light/dark palettes, Roboto typography, pill inputs & `<SearchBar />`, System Management 2×2 grid, Settings redesign, app-wide alignment) — validated (v2.4.2)
+- ✓ **SECURITY-PATCH-243**: Cleared all 5 critical `npm audit` findings (`56`→`22` / `0` critical), upgraded `vite@6.4.6`/`express@4.22.3`/`ws@8.23.4`/`multer@2.5.0`/`drizzle-orm@0.45.4`, hardened `start-network.sh` to production mode, untracked `winenv`/`AccDet.txt`, removed plaintext password fallback, and migrated client `xlsx` export to `exceljs` — validated (v2.4.3)
+- ✓ **SECURITY-PATCH-244**: Medium & Low hardening swarm — Helmet CSP + `CORP: same-origin`, `1mb` global JSON limit (`25mb` on `POST /api/admin/import`), global error handler, session rotation & `revokeUserSessions()`, `isDeleted`/`forcePasswordReset` checks, uniform `INVALID_CREDENTIALS`, strict Zod schemas (`8..128` pw, `0..100` score, `https://` GitHub), course & GitHub PII isolation, `stats` 10s cache, server Excel formula neutralization, `0o600`/`0o700` backup perms, `generateSqlDump` mapping, `execFile` CLI scripts, PII removal, and `ChartStyle` CSS sanitization — validated (v2.4.4)
 
 ### Future Goals (Next Milestones)
 
-- [ ] **SECURITY-AUDIT-2026-12**: Remediate 5 critical / 29 high `npm audit` findings (`vite`, `proxy-addr`, `xlsx` → `exceljs`), remove tracked `winenv`/`AccDet.txt` & PII scripts, drop plaintext fallback in `comparePasswords()`, tighten CSP/error handling, fix `/api/students` PII scope & `DELETE /api/topics/:id`, and replace `execAsync` in CLI scripts — from Fixes_required.md
+- [ ] **SECURITY-AUDIT-REMAINING-HIGHS**: Replace legacy binary `.xls` `xlsx@0.18.5` server parser, schedule `zod` `3 → 4` migration, monitor upstream `unzipper`/`exceljs` and `picomatch`/`tailwindcss@3`, rotate exposed credentials from formerly tracked `winenv`/`AccDet.txt` (scrub history if public), and deploy TLS proxy + optional backup encryption at rest — from Fixes_required.md
 - [ ] **INPUT-SANITIZATION**: Add server-side HTML/XSS sanitization on user-submitted text fields (topic descriptions, feedback) — from Fixes_required.md
 - [ ] **CONTROLLER-MODULARITY**: Extract business logic from Express route handlers into domain services for clean SOLID separation of concerns — from Fixes_required.md
 
@@ -93,4 +95,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-21 for v2.4.2 security audit & documentation sync (see `memory.md` and `file.purpose.md`)*
+*Last updated: 2026-12-21 for v2.4.4 security hardening & documentation sync (see `memory.md` and `file.purpose.md`)*

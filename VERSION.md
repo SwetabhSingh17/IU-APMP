@@ -5,7 +5,8 @@
 > **Mandatory Sync Rule:** Whenever a new version or changelog entry is added to `VERSION.md`, update [memory.md](./memory.md) (header version, date, affected sections, and Version Sync Log) and [file.purpose.md](./file.purpose.md) (if any files were added/renamed/removed) in the **same commit**.
 
 ## 📋 Table of Contents
-- [Version 2.4.3 (Current)](#version-243-current)
+- [Version 2.4.4 (Current)](#version-244-current)
+- [Version 2.4.3](#version-243)
 - [Version 2.4.2](#version-242)
 - [Version 2.4.1](#version-241)
 - [Version 2.4.0](#version-240)
@@ -45,7 +46,32 @@
 
 ---
 
-## Version 2.4.3 (Current)
+## Version 2.4.4 (Current)
+### Medium & Low Security Hardening Patch (2026-12-21)
+1. **Auth, Security Headers, Session Hardening & Error Handling** —
+   - Enabled production-safe Helmet CSP (`upgradeInsecureRequests` gated on `ENABLE_HSTS === "true"`, dev-only `'unsafe-inline' 'unsafe-eval'`) and `crossOriginResourcePolicy: { policy: "same-origin" }` in `server/index.ts`.
+   - Lowered global `express.json()` body limit from `25mb` to `1mb` (skipping `POST /api/admin/import`, which mounts route-level `express.json({ limit: "25mb" })` after `requireRole([UserRole.ADMIN])` and before `upload.single("file")`).
+   - Added a centralized Express error handler `(err, req, res, next)` returning clean `400`/`413` responses and generic `500` JSON without stack traces.
+   - Hardened `server/auth.ts`: removed `/api/user/profile` from `forcePasswordReset` `allowedPaths` (aligned `scripts/verify_supervisor_onboarding_and_rbac.ts`), rejected `user.isDeleted` in `passport.deserializeUser`, unified failed logins to `401` `{ message: "Invalid username or password", code: "INVALID_CREDENTIALS" }`, added strict Zod validation on profile updates and password changes (`min(8).max(128)`, aligned in `settings.tsx` & `force-password-reset-modal.tsx`), and rotated/revoked sessions via `DBStorage.revokeUserSessions(userId, req.sessionID)`.
+   - Fixed legacy `POST /auth/logout` (`server/routes/auth.ts`) to destroy the PostgreSQL session, clear `connect.sid`, and forward errors.
+   - Replaced `allowedHosts: true` with `getAllowedHosts()` (local/LAN + `ALLOWED_HOSTS` env) in `vite.config.ts` / `server/vite.ts` and removed `process.exit(1)` from `customLogger.error`.
+2. **Schema Validation, Access Control, Pagination & Error Sanitization** —
+   - `shared/schema.ts`: bounded assessment `score` to integer `0..100` and constrained `githubProfileUrl` / `normalizeGithubProfile()` to `https://github.com/<valid-username>`.
+   - `server/routes/users.ts`: locked `GET /api/students` to `req.user.course` for students, restricted `canViewGithub` to self + accepted teammates, and validated `PATCH /api/user/notifications` with strict Zod booleans.
+   - `server/routes/topics.ts`: enforced `pending` & `!isTopicAllotted` on supervisor deletes, verified `faculty.role === UserRole.SUPERVISOR` on `POST /api/topics/direct`, added strict Zod validation on `PUT /api/topics/:id`, clamped numeric pagination (`1..100`, keeping `limit=all`), and sanitized `500` catch blocks.
+   - `server/routes/groups.ts`: added strict Zod schemas across all group endpoints (including positive-int `userId`), required valid `BCA`/`MCA` course on team creation, deduplicated `enrollmentNumbers`, enforced `group.course === student.course === topic.course`, and sanitized `500` catch blocks.
+   - `server/routes/projects.ts` & `server/routes/stats.ts` & `server/routes/admin.ts`: clamped numeric pagination (`1..100`, keeping `limit=all`), locked `GET /api/stats` & `GET /api/activities` to `req.user.course` for students with a 10s-TTL non-PII `baseStats` cache, omitted default password value & `username` fallback from admin reset responses, and sanitized all `500` catch blocks (including allowlisted domain errors on conflict resolution).
+3. **Exports, Backups, CLI Scripts & Client Hygiene** —
+   - `server/db-storage.ts`: added `sanitizeSpreadsheetCell()` / `sanitizeSpreadsheetRow()` across `generateExcelReport()` and all 8 sheets of `generateUniversityExcelReport()`; enforced `0o700` dir / `0o600` file perms in `createFullBackupPackage()` and `createPreRestoreSnapshot()`; hardened `generateSqlDump()` (`SET standard_conforming_strings = on;`, NUL stripping, non-finite number & invalid `Date` guards, Drizzle `getTableColumns()` snake_case column mapping); added `revokeUserSessions()`.
+   - `scripts/backup_schema.ts` & `scripts/restore_schema.ts`: replaced `execAsync` shell strings with `execFileAsync(..., { shell: false })` + `PGPASSWORD` env and path/symlink containment checks.
+   - `scripts/update_student_mobiles_from_excel.ts`: removed hardcoded student PII and local developer path (now reads CLI args / `STUDENT_MOBILES_EXCEL` / `STUDENT_MOBILES_EXCEPTIONS`).
+   - `scripts/seed_test_data.ts`: made `AccDet.txt` writing opt-in (`WRITE_SEED_CREDENTIALS_FILE=true`, `0o600`).
+   - `client/src/components/github-badge.tsx`, `settings.tsx`, `github-profile-modal.tsx`: hardened `getSafeGithubUrl()` to strictly require `https:` on `github.com`/`www.github.com`.
+   - `client/src/components/ui/chart.tsx`: hardened `ChartStyle` with CSS identifier regex and `sanitizeCssColor()`.
+
+---
+
+## Version 2.4.3
 ### Critical & High Security Patch (2026-12-21)
 1. **Zero Critical Dependency Vulnerabilities (`56` → `22` total; `5 critical` → `0`)** —
    - Ran non-breaking `npm audit fix` and upgraded `drizzle-orm` `0.41.0` → `0.45.4` (compatible with `drizzle-zod@0.7.0`), resolving all 5 critical advisories: `vite` (`6.2.6` → `6.4.6`, `GHSA-p4f5-76q4-ffq7`), `express` (`4.22.3` / `proxy-addr`, `GHSA-jqcg-44mw-7w3h`), `cross-spawn`, `shell-quote`, and `form-data`, plus direct highs `ws` (`8.23.4`), `multer` (`2.5.0`), and `drizzle-orm` (`GHSA-gpj5-g38j-94v9`).

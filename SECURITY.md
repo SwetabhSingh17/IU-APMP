@@ -7,7 +7,7 @@ This document outlines the security policies, supported versions, protective mea
 ## 📋 Table of Contents
 
 - [Supported Versions](#supported-versions)
-- [Security Posture (v2.4.2)](#security-posture-v242)
+- [Security Posture (v2.4.4)](#security-posture-v244)
   - [Authentication & Cryptography](#authentication--cryptography)
   - [Access Control & Authorization](#access-control--authorization)
   - [Network & Infrastructure Security](#network--infrastructure-security)
@@ -23,14 +23,14 @@ Currently, the following versions of this project are actively supported with se
 
 | Version | Supported | Notes |
 |:---|:---:|:---|
-| **v2.x** | ✅ | Actively supported (Current release: v2.4.3) |
+| **v2.x** | ✅ | Actively supported (Current release: v2.4.4) |
 | **v1.9.x** | ✅ | Critical security maintenance |
 | **v1.8.x** | ✅ | Legacy security maintenance |
 | **< v1.8** | ❌ | Unsupported; please upgrade to v2.x |
 
 ---
 
-## Security Posture (v2.4.3)
+## Security Posture (v2.4.4)
 
 IU-APMP ships with the following protections in place:
 
@@ -66,9 +66,9 @@ IU-APMP ships with the following protections in place:
 
 ---
 
-## Known Open Security Findings (Audit 2026-12-21, Post-Swarm Hardening)
+## Known Open Security Findings (Audit 2026-12-21, v2.4.4)
 
-The **v2.4.3** patch (cleared all 5 critical advisories, untracked `winenv`/`AccDet.txt`, hardened `start-network.sh`, removed plaintext password fallback, migrated client Excel exports to `exceljs`) and the subsequent **Medium & Low security hardening pass** resolved all code-level Medium and Low items tracked in [Fixes_required.md](./Fixes_required.md) (CSP/CORP, `1mb` global JSON limit, global error handler, session regeneration/revocation, `isDeleted`/`forcePasswordReset` checks, uniform `INVALID_CREDENTIALS` login responses, strict Zod schemas & `min(8).max(128)` passwords, `0..100` assessment scores, `https://` GitHub URL checks, course & GitHub PII isolation, supervisor delete/direct-topic checks, server Excel formula neutralization, `0o600`/`0o700` backup permissions, `generateSqlDump` escaping/column mapping, `execFile` CLI backup/restore scripts, hardcoded PII removal, opt-in seed credential file, restricted Vite `allowedHosts`, and `ChartStyle` CSS sanitization).
+The **v2.4.3** patch (cleared all 5 critical advisories, untracked `winenv`/`AccDet.txt`, hardened `start-network.sh`, removed plaintext password fallback, migrated client Excel exports to `exceljs`) and **v2.4.4** (Medium & Low security hardening pass) resolved all code-level Critical, Medium, and Low items tracked in [Fixes_required.md](./Fixes_required.md) (CSP/CORP, `1mb` global JSON limit, global error handler, session regeneration/revocation, `isDeleted`/`forcePasswordReset` checks, uniform `INVALID_CREDENTIALS` login responses, strict Zod schemas & `min(8).max(128)` passwords, `0..100` assessment scores, `https://` GitHub URL checks, course & GitHub PII isolation, supervisor delete/direct-topic checks, server Excel formula neutralization, `0o600`/`0o700` backup permissions, `generateSqlDump` escaping/column mapping, `execFile` CLI backup/restore scripts, hardcoded PII removal, opt-in seed credential file, restricted Vite `allowedHosts`, and `ChartStyle` CSS sanitization).
 
 Remaining open items are tracked in [Fixes_required.md](./Fixes_required.md):
 - **Dependencies (`npm audit`):** `22` total (`0 critical`, `6 high`, `14 moderate`, `2 low`; `16` in prod deps). Remaining highs: `xlsx@0.18.5` (legacy server `.xls` parsers only; no npm fix), `unzipper`/`exceljs` (transitive downgrade trap), `picomatch` (`tailwindcss@3`), and `zod` (`3 → 4` major migration).

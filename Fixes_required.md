@@ -25,6 +25,7 @@ This document outlines suggested architectural, security, and maintenance improv
   - [8. Extended Administrative Capabilities](#8-extended-administrative-capabilities)
   - [9. Frontend Polish](#9-frontend-polish)
 - [✅ Resolved Issues & Release Changelog](#resolved-issues--release-changelog)
+  - [v2.4.4 - Medium & Low Security Hardening Patch (Completed)](#v244---medium--low-security-hardening-patch-completed)
   - [v2.4.3 - Critical & High Security Patch (Completed)](#v243---critical--high-security-patch-completed)
   - [v2.4.2 - Material You UI Overhaul (Completed)](#v242---material-you-ui-overhaul-completed)
   - [v2.4.1 - Security Patch (Completed)](#v241---security-patch-completed)
@@ -77,7 +78,7 @@ This document outlines suggested architectural, security, and maintenance improv
 
 ### 🟡 Medium Priority
 
-*No open code-level medium-priority issues remain.* All Medium-priority findings (input validation, global `1mb` JSON limit + route-level `25mb` import parser, CSP/CORP, global error handler, session rotation/revocation, `isDeleted` & `forcePasswordReset` hardening, uniform login errors, legacy `/auth/logout`, cross-course student & GitHub PII isolation, supervisor delete/direct-topic checks, team course/size/dedup enforcement, server-side Excel formula neutralization, `0o600`/`0o700` backup permissions, `GET /api/stats` course scoping & 10s aggregate cache, `execFile` CLI backup/restore scripts w/ path containment, and hardcoded PII removal) were resolved in the post-v2.4.3 swarm hardening pass (see [Resolved Issues & Release Changelog](#resolved-issues--release-changelog)).
+*No open code-level medium-priority issues remain.* All Medium-priority findings (input validation, global `1mb` JSON limit + route-level `25mb` import parser, CSP/CORP, global error handler, session rotation/revocation, `isDeleted` & `forcePasswordReset` hardening, uniform login errors, legacy `/auth/logout`, cross-course student & GitHub PII isolation, supervisor delete/direct-topic checks, team course/size/dedup enforcement, server-side Excel formula neutralization, `0o600`/`0o700` backup permissions, `GET /api/stats` course scoping & 10s aggregate cache, `execFile` CLI backup/restore scripts w/ path containment, and hardcoded PII removal) were resolved in [v2.4.4](#v244---medium--low-security-hardening-patch-completed).
 
 - [ ] **TLS Termination & Backup Encryption at Rest (Operational / Deployment)** *(Partial — `0o700` dir / `0o600` file permissions and `ENABLE_HSTS`-gated CSP `upgradeInsecureRequests` implemented; TLS proxy & disk encryption depend on host deployment)* — `server/index.ts`, `start_server.bat`, `start-network.sh`, `server/db-storage.ts` — **OPEN (OPERATIONAL)**
   - **Issue:** Host-level HTTPS termination (reverse proxy with `ENABLE_HSTS=true` and `COOKIE_SECURE=true`) and optional backup encryption at rest remain deployment responsibilities for intranet/LAN deployments.
@@ -90,7 +91,7 @@ This document outlines suggested architectural, security, and maintenance improv
 
 ### ⚪ Low Priority
 
-*All open low-priority code items were resolved in the post-v2.4.3 swarm hardening pass* (see [Resolved Issues & Release Changelog](#resolved-issues--release-changelog)).
+*All open low-priority code items were resolved in [v2.4.4](#v244---medium--low-security-hardening-patch-completed).*
 
 - **Minor Note:** `client/src/components/ui/chart.tsx` `SAFE_CSS_COLOR_FUNC_REGEX` intentionally omits `#`, so `var(--x, #hex)` CSS fallback syntax would be filtered out if introduced in future (no current callers affected).
 
@@ -177,7 +178,7 @@ This document outlines suggested architectural, security, and maintenance improv
 
 ## ✅ Resolved Issues & Release Changelog
 
-### Post-v2.4.3 - Medium & Low Security Hardening Swarm (Completed)
+### v2.4.4 - Medium & Low Security Hardening Patch (Completed)
 
 - [x] **Auth, Headers, Sessions, Error Handling & Vite Host Hardening (`auth-core`)** — **COMPLETED**
   - **Affected Files:** `server/index.ts`, `server/auth.ts`, `server/routes/auth.ts`, `server/vite.ts`, `vite.config.ts`, `client/src/components/auth/force-password-reset-modal.tsx`, `scripts/verify_supervisor_onboarding_and_rbac.ts`
