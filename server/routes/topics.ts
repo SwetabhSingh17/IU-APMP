@@ -6,6 +6,27 @@ import { requireRole } from "../auth";
 import { isAuthenticatedRequest, parsePositiveIntParam, sanitizeTopic } from "./utils";
 import { z } from "zod";
 
+const directTopicSchema = z.object({
+    title: z.string().trim().min(1, "Title is required").max(300),
+    description: z.string().trim().max(5000).nullable().optional(),
+    technology: z.string().trim().min(1, "Technology is required").max(500),
+    projectType: z.string().trim().min(1, "Project type is required").max(200),
+    course: z.string().trim().transform(v => v.toUpperCase()).refine(v => v === "BCA" || v === "MCA", "Course must be either BCA or MCA"),
+    estimatedComplexity: z.string().trim().min(1).max(50).optional(),
+    facultyId: z.union([z.number().int().positive(), z.string().trim().regex(/^\d+$/).transform(Number)]).refine(n => Number.isSafeInteger(n) && n > 0, "Invalid faculty ID: must be a positive integer"),
+}).strict();
+
+const updateTopicSchema = z.object({
+    title: z.string().trim().min(1).max(300).optional(),
+    description: z.string().trim().max(5000).nullable().optional(),
+    technology: z.string().trim().min(1).max(500).optional(),
+    projectType: z.string().trim().min(1).max(200).optional(),
+    course: z.enum(["BCA", "MCA"]).optional(),
+    estimatedComplexity: z.string().trim().min(1).max(50).optional(),
+    status: z.enum(["pending", "pending_supervisor", "approved", "rejected"]).optional(),
+    feedback: z.string().trim().max(2000).nullable().optional(),
+}).strict();
+
 export function registerTopicRoutes(router: Router, storage: DBStorage) {
     // Get all pending topics
     router.get("/api/topics/pending", requireRole([UserRole.COORDINATOR, UserRole.ADMIN]), async (req: Request, res: Response) => {
@@ -76,16 +97,25 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
             } else {
                 // Admins, coordinators, or supervisors: paginated response with optional course filter
                 res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-                const page = parseInt(req.query.page as string) || 1;
+                const normalizedCourse = typeof courseFilter === "string" ? courseFilter.trim().toUpperCase() : undefined;
+                if (normalizedCourse && normalizedCourse !== "BCA" && normalizedCourse !== "MCA") {
+                    return res.status(400).json({ message: "Course must be either BCA or MCA" });
+                }
+                const rawPage = Number.parseInt(String(req.query.page ?? ""), 10);
+                const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
                 const isAll = req.query.limit === 'all' || req.query.limit === 'none';
-                const limit = isAll ? 10000 : (parseInt(req.query.limit as string) || 500);
-                const paginatedTopics = await storage.getPaginatedApprovedTopics(page, limit, courseFilter);
+                const rawLimit = Number.parseInt(String(req.query.limit ?? ""), 10);
+                const limit = isAll
+                    ? 10000
+                    : (Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(rawLimit, 100) : 50);
+                const paginatedTopics = await storage.getPaginatedApprovedTopics(isAll ? 1 : page, limit, normalizedCourse);
                 res.json({
                     ...paginatedTopics,
                     data: paginatedTopics.data.map(t => sanitizeTopic(t)),
                 });
             }
         } catch (error) {
+            console.error("Error fetching approved topics:", error);
             res.status(500).json({ message: "Failed to fetch approved topics" });
         }
     });
@@ -383,7 +413,7 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
             if (error instanceof z.ZodError) {
                 return res.status(400).json({ message: "Invalid topic data", errors: error.errors });
             }
-            res.status(500).json({ message: error instanceof Error ? error.message : "Failed to create topic" });
+            res.status(500).json({ message: "Failed to create topic" });
         }
     });
 
@@ -394,44 +424,33 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const { title, description, technology, projectType, course, estimatedComplexity, facultyId } = req.body;
-
-            if (!title || !technology || !projectType || !course || !facultyId) {
+            const parsed = directTopicSchema.safeParse(req.body);
+            if (!parsed.success) {
                 return res.status(400).json({
-                    message: "Missing required fields: title, technology, projectType, course, and faculty are required"
+                    message: parsed.error.errors[0]?.message || "Invalid topic data",
+                    errors: parsed.error.errors,
                 });
             }
 
-            const cleanCourse = String(course).trim().toUpperCase();
-            if (!["BCA", "MCA"].includes(cleanCourse)) {
-                return res.status(400).json({
-                    message: "Course must be either BCA or MCA"
-                });
-            }
-
-            const facultyIdStr = String(facultyId).trim();
-            if (!/^\d+$/.test(facultyIdStr)) {
-                return res.status(400).json({ message: "Invalid faculty ID: must be a positive integer" });
-            }
-            const parsedFacultyId = parseInt(facultyIdStr, 10);
-            if (parsedFacultyId <= 0) {
-                return res.status(400).json({ message: "Invalid faculty ID: must be a positive integer" });
-            }
+            const { title, description, technology, projectType, course: cleanCourse, estimatedComplexity, facultyId: parsedFacultyId } = parsed.data;
 
             const faculty = await storage.getUser(parsedFacultyId);
             if (!faculty) {
                 return res.status(404).json({ message: "Selected faculty member not found" });
             }
+            if (faculty.role !== UserRole.SUPERVISOR) {
+                return res.status(400).json({ message: "Selected faculty member must have the supervisor role" });
+            }
 
             const creatorName = `${req.user?.firstName || ''} ${req.user?.lastName || ''}`.trim();
 
             const topic = await storage.createDirectProjectTopic({
-                title: String(title).trim(),
-                description: description ? String(description).trim() : null,
-                technology: String(technology).trim(),
-                projectType: String(projectType).trim(),
+                title,
+                description: description || null,
+                technology,
+                projectType,
                 course: cleanCourse,
-                estimatedComplexity: estimatedComplexity ? String(estimatedComplexity).trim() : "Medium",
+                estimatedComplexity: estimatedComplexity || "Medium",
                 facultyId: parsedFacultyId,
                 creatorName,
             });
@@ -439,7 +458,7 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
             res.status(201).json(topic);
         } catch (error) {
             console.error("Error creating direct topic:", error);
-            res.status(500).json({ message: error instanceof Error ? error.message : "Failed to create topic" });
+            res.status(500).json({ message: "Failed to create topic" });
         }
     });
 
@@ -454,6 +473,14 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
             if (!topicId) {
                 return res.status(400).json({ message: "Invalid topic ID" });
             }
+            const parsed = updateTopicSchema.safeParse(req.body);
+            if (!parsed.success) {
+                return res.status(400).json({
+                    message: parsed.error.errors[0]?.message || "Invalid topic update data",
+                    errors: parsed.error.errors,
+                });
+            }
+
             const existingTopic = await storage.getProjectTopic(topicId);
 
             if (!existingTopic) {
@@ -472,7 +499,7 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
                 }
             }
 
-            const { title, description, technology, projectType, course, estimatedComplexity, status, feedback } = req.body;
+            const { title, description, technology, projectType, course, estimatedComplexity, status, feedback } = parsed.data;
             const updateFields: any = {};
             if (title !== undefined) updateFields.title = title;
             if (description !== undefined) updateFields.description = description;
@@ -597,10 +624,17 @@ export function registerTopicRoutes(router: Router, storage: DBStorage) {
                 return res.status(404).json({ message: "Topic not found" });
             }
 
-            // Supervisors can only delete their own pending topics
+            // Supervisors can only delete their own unallotted pending topics
             if (req.user.role === UserRole.SUPERVISOR) {
                 if (topic.submittedById !== req.user.id) {
                     return res.status(403).json({ message: "You can only delete your own topics" });
+                }
+                if (topic.status !== "pending") {
+                    return res.status(403).json({ message: "You can only delete pending topics" });
+                }
+                const isAllotted = await storage.isTopicAllotted(topicId);
+                if (isAllotted) {
+                    return res.status(409).json({ message: "Cannot delete a topic that is already allotted to a team" });
                 }
             }
 

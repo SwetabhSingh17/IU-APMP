@@ -12,6 +12,13 @@ const updateProfileSchema = z.object({
     mobile: z.string().trim().nullable().optional(),
 });
 
+const updateNotificationPreferencesSchema = z.object({
+    emailNotifications: z.boolean().optional(),
+    projectUpdates: z.boolean().optional(),
+    deadlineReminders: z.boolean().optional(),
+    systemAnnouncements: z.boolean().optional(),
+}).strict();
+
 export function registerUserRoutes(router: Router, storage: DBStorage) {
     // Get user profile
     router.get("/api/profile", async (req: Request, res: Response) => {
@@ -68,16 +75,21 @@ export function registerUserRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            const { emailNotifications, projectUpdates, deadlineReminders, systemAnnouncements } = req.body;
+            const parsed = updateNotificationPreferencesSchema.safeParse(req.body);
+            if (!parsed.success) {
+                return res.status(400).json({ message: "Invalid notification preferences", errors: parsed.error.errors });
+            }
+            const existing = await storage.getUserNotificationPreferences((req.user as any).id);
             const preferences = {
-                emailNotifications: emailNotifications !== false,
-                projectUpdates: projectUpdates !== false,
-                deadlineReminders: deadlineReminders !== false,
-                systemAnnouncements: systemAnnouncements !== false,
+                emailNotifications: parsed.data.emailNotifications ?? existing.emailNotifications,
+                projectUpdates: parsed.data.projectUpdates ?? existing.projectUpdates,
+                deadlineReminders: parsed.data.deadlineReminders ?? existing.deadlineReminders,
+                systemAnnouncements: parsed.data.systemAnnouncements ?? existing.systemAnnouncements,
             };
             const updated = await storage.updateUserNotificationPreferences((req.user as any).id, preferences);
             res.json({ message: "Notification preferences updated", preferences: updated });
         } catch (error) {
+            console.error("Error updating notification preferences:", error);
             res.status(500).json({ message: "Failed to update notification preferences" });
         }
     });
@@ -108,11 +120,29 @@ export function registerUserRoutes(router: Router, storage: DBStorage) {
             return res.status(401).json({ message: "Unauthorized" });
         }
         try {
-            const course = req.query.course as string | undefined;
+            const requestedCourseRaw = typeof req.query.course === "string" ? req.query.course.trim().toUpperCase() : undefined;
+            if (requestedCourseRaw && requestedCourseRaw !== "BCA" && requestedCourseRaw !== "MCA") {
+                return res.status(400).json({ message: "Course must be either BCA or MCA" });
+            }
+
+            const isStudent = req.user.role === UserRole.STUDENT;
+            let effectiveCourse: string | undefined = requestedCourseRaw;
+
+            if (isStudent) {
+                const rawUserCourse = (req.user as any).course;
+                const studentCourse = typeof rawUserCourse === "string" ? rawUserCourse.trim().toUpperCase() : "";
+                if (studentCourse !== "BCA" && studentCourse !== "MCA") {
+                    return res.json([]);
+                }
+                if (requestedCourseRaw && requestedCourseRaw !== studentCourse) {
+                    return res.status(403).json({ message: "Access denied: cannot view students from another course" });
+                }
+                effectiveCourse = studentCourse;
+            }
+
             let students = await storage.getUsersByRole(UserRole.STUDENT);
-            
-            if (course) {
-                students = students.filter(s => s.course === course);
+            if (effectiveCourse) {
+                students = students.filter(s => (s.course || "").trim().toUpperCase() === effectiveCourse);
             }
 
             // Return data with contact information for privileged roles (Admin, Coordinator, Supervisor)
@@ -120,6 +150,18 @@ export function registerUserRoutes(router: Router, storage: DBStorage) {
             const supervisedStudentIds = req.user.role === UserRole.SUPERVISOR
                 ? await storage.getSupervisedStudentIds(req.user.id)
                 : null;
+
+            let studentAllowedGithubIds: Set<number> | null = null;
+            if (isStudent) {
+                studentAllowedGithubIds = new Set<number>([req.user.id]);
+                const membership = await storage.getUserGroupMembership(req.user.id);
+                if (membership?.status === "accepted") {
+                    const acceptedMembers = await storage.getAcceptedGroupMembers(membership.group.id);
+                    for (const member of acceptedMembers) {
+                        studentAllowedGithubIds.add(member.id);
+                    }
+                }
+            }
 
             const safeStudents = students.map(({
                 id,
@@ -133,7 +175,9 @@ export function registerUserRoutes(router: Router, storage: DBStorage) {
                 githubProfileUrl,
                 githubRepoUrl,
             }) => {
-                const canViewGithub = supervisedStudentIds === null || supervisedStudentIds.has(id);
+                const canViewGithub = isStudent
+                    ? Boolean(studentAllowedGithubIds?.has(id))
+                    : (supervisedStudentIds === null || supervisedStudentIds.has(id));
                 return {
                     id,
                     firstName,

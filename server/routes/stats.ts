@@ -4,6 +4,75 @@ import { UserRole } from "@shared/schema";
 import { requireRole } from "../auth";
 import { isAuthenticatedRequest } from "./utils";
 
+type CachedBaseStats = {
+    expiresAt: number;
+    baseStats: {
+        totalProjects: number;
+        approvedTopics: number;
+        pendingTopics: number;
+        unassignedStudents: number;
+        averageProgress: number;
+        departmentStats: Record<string, { progress: number; studentCount: number; projectCount: number }>;
+        projectPhases: {
+            topicSelection: number;
+            research: number;
+            implementation: number;
+            testing: number;
+        };
+    };
+    availableCourseTopics: number;
+};
+
+const BASE_STATS_CACHE_TTL_MS = 10_000;
+const baseStatsCache = new Map<string, CachedBaseStats>();
+
+function computeBaseStats(
+    projects: any[],
+    topics: any[],
+    students: any[],
+    departmentStats: Record<string, { progress: number; studentCount: number; projectCount: number }>,
+    courseFilter?: string
+) {
+    const totalStudents = students.length;
+    const totalProjects = projects.length;
+    const allottedTopicIds = new Set(projects.map(p => p.topicId));
+    const availableCourseTopics = topics.filter(t =>
+        t.status === 'approved' &&
+        (!courseFilter || ((t as any).course || '').trim().toUpperCase() === courseFilter) &&
+        !allottedTopicIds.has(t.id)
+    ).length;
+
+    const baseStats = {
+        totalProjects,
+        approvedTopics: topics.filter(t => t.status === 'approved').length,
+        pendingTopics: topics.filter(t => t.status === 'pending').length,
+        unassignedStudents: students.filter(u =>
+            !projects.some(p => p.student.id === u.id)
+        ).length,
+        averageProgress: projects.length > 0
+            ? Math.round(projects.reduce((sum, p) => sum + (p.progress || 0), 0) / projects.length)
+            : 0,
+        departmentStats,
+        projectPhases: {
+            topicSelection: totalStudents > 0 ? Math.round((totalProjects / totalStudents) * 100) : 0,
+            research: projects.length > 0 ? Math.round((projects.filter(p => p.progress >= 25).length / projects.length) * 100) : 0,
+            implementation: projects.length > 0 ? Math.round((projects.filter(p => p.progress >= 50).length / projects.length) * 100) : 0,
+            testing: projects.length > 0 ? Math.round((projects.filter(p => p.progress >= 80).length / projects.length) * 100) : 0
+        }
+    };
+
+    return { baseStats, allottedTopicIds, availableCourseTopics };
+}
+
+function getCourseFilter(raw: unknown): string | undefined | null {
+    if (raw === undefined || raw === null || raw === "") return undefined;
+    if (typeof raw !== "string") return null;
+    const normalized = raw.trim().toUpperCase();
+    if (normalized === "") return undefined;
+    if (normalized === "BCA" || normalized === "MCA") return normalized;
+    return null;
+}
+
 export function registerStatsRoutes(router: Router, storage: DBStorage) {
     // Get statistics for dashboard
     router.get("/api/stats", async (req: Request, res: Response) => {
@@ -12,45 +81,182 @@ export function registerStatsRoutes(router: Router, storage: DBStorage) {
         }
 
         try {
-            let projects = await storage.getAllProjects();
-            let topics = await storage.getAllTopics();
-            let users = await storage.getAllUsers();
-            
-            const courseFilter = req.query.course as string | undefined;
+            const currentUser = req.user as any;
+            const isStudent = currentUser.role === UserRole.STUDENT;
 
-            if (courseFilter) {
-                projects = projects.filter(p => (p.student as any).course === courseFilter);
-                topics = topics.filter(t => (t as any).course === courseFilter);
-                users = users.filter(u => u.role !== UserRole.STUDENT || (u as any).course === courseFilter);
+            let courseFilter: string | undefined;
+            if (isStudent) {
+                const rawStudentCourse = typeof currentUser.course === "string" ? currentUser.course.trim().toUpperCase() : "";
+                if (rawStudentCourse !== "BCA" && rawStudentCourse !== "MCA") {
+                    const emptyBaseStats = {
+                        totalProjects: 0,
+                        approvedTopics: 0,
+                        pendingTopics: 0,
+                        unassignedStudents: 0,
+                        averageProgress: 0,
+                        departmentStats: {},
+                        projectPhases: { topicSelection: 0, research: 0, implementation: 0, testing: 0 }
+                    };
+                    const studentProjects = await storage.getStudentProjects(currentUser.id);
+                    const studentProject = studentProjects[0] || null;
+                    const membership = await storage.getUserGroupMembership(currentUser.id);
+                    const [acceptedMembers, assessments, milestones] = await Promise.all([
+                        membership?.status === 'accepted'
+                            ? storage.getAcceptedGroupMembers(membership.group.id)
+                            : Promise.resolve([]),
+                        studentProject ? storage.getProjectAssessments(studentProject.id) : Promise.resolve([]),
+                        studentProject ? storage.getProjectMilestones(studentProject.id) : Promise.resolve([]),
+                    ]);
+                    const latestAssessment = assessments.length > 0
+                        ? [...assessments].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0]
+                        : null;
+                    return res.json({
+                        ...emptyBaseStats,
+                        studentStats: {
+                            hasProject: Boolean(studentProject),
+                            progress: studentProject?.progress ?? 0,
+                            projectStatus: studentProject?.status ?? null,
+                            latestScore: latestAssessment?.score ?? null,
+                            latestFeedback: latestAssessment?.feedback ?? null,
+                            assessmentsCount: assessments.length,
+                            milestonesTotal: milestones.length,
+                            milestonesCompleted: milestones.filter(m => m.status === 'completed' || Boolean(m.completedAt)).length,
+                            availableCourseTopics: 0,
+                            githubConfigured: Boolean(currentUser.githubUsername || currentUser.githubProfileUrl),
+                            team: membership ? {
+                                id: membership.group.id,
+                                name: membership.group.name,
+                                projectTeamId: membership.group.projectTeamId || null,
+                                membershipStatus: membership.status,
+                                maxSize: membership.group.maxSize,
+                                memberCount: acceptedMembers.length,
+                                members: acceptedMembers.map(m => ({
+                                    id: m.id,
+                                    firstName: m.firstName,
+                                    lastName: m.lastName,
+                                    enrollmentNumber: m.enrollmentNumber || null,
+                                    githubUsername: m.githubUsername || null,
+                                    githubProfileUrl: m.githubProfileUrl || null,
+                                    githubRepoUrl: m.githubRepoUrl || null,
+                                })),
+                            } : null,
+                        },
+                    });
+                }
+                courseFilter = rawStudentCourse;
+            } else {
+                const parsedCourse = getCourseFilter(req.query.course);
+                if (parsedCourse === null) {
+                    return res.status(400).json({ message: "Course must be either BCA or MCA" });
+                }
+                courseFilter = parsedCourse;
             }
 
-            const departmentStats = await storage.getDepartmentStats(courseFilter);
+            const cacheKey = courseFilter || "ALL";
 
+            if (isStudent) {
+                // Use short-TTL aggregate cache so student dashboard polls avoid repeated full-table loads
+                const now = Date.now();
+                let cached = baseStatsCache.get(cacheKey);
+                if (!cached || cached.expiresAt <= now) {
+                    const [rawProjects, rawTopics, rawUsers, departmentStats] = await Promise.all([
+                        storage.getAllProjects(courseFilter),
+                        storage.getAllTopics(),
+                        storage.getAllUsers(courseFilter),
+                        storage.getDepartmentStats(courseFilter),
+                    ]);
+                    const filteredTopics = courseFilter
+                        ? rawTopics.filter(t => ((t as any).course || '').trim().toUpperCase() === courseFilter)
+                        : rawTopics;
+                    const students = rawUsers.filter(u => u.role === UserRole.STUDENT);
+                    const computed = computeBaseStats(rawProjects, filteredTopics, students, departmentStats, courseFilter);
+                    cached = {
+                        expiresAt: now + BASE_STATS_CACHE_TTL_MS,
+                        baseStats: computed.baseStats,
+                        availableCourseTopics: computed.availableCourseTopics,
+                    };
+                    baseStatsCache.set(cacheKey, cached);
+                }
+
+                const [studentProjects, membership] = await Promise.all([
+                    storage.getStudentProjects(currentUser.id),
+                    storage.getUserGroupMembership(currentUser.id),
+                ]);
+                const studentProject = studentProjects[0] || null;
+                const [acceptedMembers, assessments, milestones] = await Promise.all([
+                    membership?.status === 'accepted'
+                        ? storage.getAcceptedGroupMembers(membership.group.id)
+                        : Promise.resolve([]),
+                    studentProject ? storage.getProjectAssessments(studentProject.id) : Promise.resolve([]),
+                    studentProject ? storage.getProjectMilestones(studentProject.id) : Promise.resolve([]),
+                ]);
+
+                const latestAssessment = assessments.length > 0
+                    ? [...assessments].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0]
+                    : null;
+
+                return res.json({
+                    ...cached.baseStats,
+                    studentStats: {
+                        hasProject: Boolean(studentProject),
+                        progress: studentProject?.progress ?? 0,
+                        projectStatus: studentProject?.status ?? null,
+                        latestScore: latestAssessment?.score ?? null,
+                        latestFeedback: latestAssessment?.feedback ?? null,
+                        assessmentsCount: assessments.length,
+                        milestonesTotal: milestones.length,
+                        milestonesCompleted: milestones.filter(m => m.status === 'completed' || Boolean(m.completedAt)).length,
+                        availableCourseTopics: cached.availableCourseTopics,
+                        githubConfigured: Boolean(currentUser.githubUsername || currentUser.githubProfileUrl),
+                        team: membership ? {
+                            id: membership.group.id,
+                            name: membership.group.name,
+                            projectTeamId: membership.group.projectTeamId || null,
+                            membershipStatus: membership.status,
+                            maxSize: membership.group.maxSize,
+                            memberCount: acceptedMembers.length,
+                            members: acceptedMembers.map(m => ({
+                                id: m.id,
+                                firstName: m.firstName,
+                                lastName: m.lastName,
+                                enrollmentNumber: m.enrollmentNumber || null,
+                                githubUsername: m.githubUsername || null,
+                                githubProfileUrl: m.githubProfileUrl || null,
+                                githubRepoUrl: m.githubRepoUrl || null,
+                            })),
+                        } : null,
+                    },
+                });
+            }
+
+            const [projects, allTopics, users, departmentStats] = await Promise.all([
+                storage.getAllProjects(courseFilter),
+                storage.getAllTopics(),
+                storage.getAllUsers(courseFilter),
+                storage.getDepartmentStats(courseFilter),
+            ]);
+
+            const topics = courseFilter
+                ? allTopics.filter(t => ((t as any).course || '').trim().toUpperCase() === courseFilter)
+                : allTopics;
             const students = users.filter(u => u.role === UserRole.STUDENT);
             const totalStudents = students.length;
             const totalProjects = projects.length;
-            const allottedTopicIds = new Set(projects.map(p => p.topicId));
 
-            const baseStats = {
-                totalProjects,
-                approvedTopics: topics.filter(t => t.status === 'approved').length,
-                pendingTopics: topics.filter(t => t.status === 'pending').length,
-                unassignedStudents: students.filter(u =>
-                    !projects.some(p => p.student.id === u.id)
-                ).length,
-                averageProgress: projects.length > 0
-                    ? Math.round(projects.reduce((sum, p) => sum + (p.progress || 0), 0) / projects.length)
-                    : 0,
+            const { baseStats, allottedTopicIds, availableCourseTopics } = computeBaseStats(
+                projects,
+                topics,
+                students,
                 departmentStats,
-                projectPhases: {
-                    topicSelection: totalStudents > 0 ? Math.round((totalProjects / totalStudents) * 100) : 0,
-                    research: projects.length > 0 ? Math.round((projects.filter(p => p.progress >= 25).length / projects.length) * 100) : 0,
-                    implementation: projects.length > 0 ? Math.round((projects.filter(p => p.progress >= 50).length / projects.length) * 100) : 0,
-                    testing: projects.length > 0 ? Math.round((projects.filter(p => p.progress >= 80).length / projects.length) * 100) : 0
-                }
-            };
+                courseFilter
+            );
 
-            const currentUser = req.user as any;
+            // Refresh aggregate baseStats cache for subsequent student polls
+            baseStatsCache.set(cacheKey, {
+                expiresAt: Date.now() + BASE_STATS_CACHE_TTL_MS,
+                baseStats,
+                availableCourseTopics,
+            });
 
             if (currentUser.role === UserRole.ADMIN || currentUser.role === UserRole.COORDINATOR) {
                 const allGroups = await storage.getAllStudentGroups();
@@ -222,62 +428,6 @@ export function registerStatsRoutes(router: Router, storage: DBStorage) {
                 });
             }
 
-            if (currentUser.role === UserRole.STUDENT) {
-                const studentProject = projects.find(p => p.student.id === currentUser.id) || null;
-                const membership = await storage.getUserGroupMembership(currentUser.id);
-                const [acceptedMembers, assessments, milestones] = await Promise.all([
-                    membership?.status === 'accepted'
-                        ? storage.getAcceptedGroupMembers(membership.group.id)
-                        : Promise.resolve([]),
-                    studentProject ? storage.getProjectAssessments(studentProject.id) : Promise.resolve([]),
-                    studentProject ? storage.getProjectMilestones(studentProject.id) : Promise.resolve([]),
-                ]);
-
-                const studentCourse = ((currentUser.course as string | undefined) || '').toUpperCase();
-                const availableCourseTopics = topics.filter(t =>
-                    t.status === 'approved' &&
-                    (!studentCourse || ((t as any).course || '').toUpperCase() === studentCourse) &&
-                    !allottedTopicIds.has(t.id)
-                ).length;
-
-                const latestAssessment = assessments.length > 0
-                    ? [...assessments].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0]
-                    : null;
-
-                return res.json({
-                    ...baseStats,
-                    studentStats: {
-                        hasProject: Boolean(studentProject),
-                        progress: studentProject?.progress ?? 0,
-                        projectStatus: studentProject?.status ?? null,
-                        latestScore: latestAssessment?.score ?? studentProject?.score ?? null,
-                        latestFeedback: latestAssessment?.feedback ?? studentProject?.feedback ?? null,
-                        assessmentsCount: assessments.length,
-                        milestonesTotal: milestones.length,
-                        milestonesCompleted: milestones.filter(m => m.status === 'completed' || Boolean(m.completedAt)).length,
-                        availableCourseTopics,
-                        githubConfigured: Boolean(currentUser.githubUsername || currentUser.githubProfileUrl),
-                        team: membership ? {
-                            id: membership.group.id,
-                            name: membership.group.name,
-                            projectTeamId: membership.group.projectTeamId || null,
-                            membershipStatus: membership.status,
-                            maxSize: membership.group.maxSize,
-                            memberCount: acceptedMembers.length,
-                            members: acceptedMembers.map(m => ({
-                                id: m.id,
-                                firstName: m.firstName,
-                                lastName: m.lastName,
-                                enrollmentNumber: m.enrollmentNumber || null,
-                                githubUsername: m.githubUsername || null,
-                                githubProfileUrl: m.githubProfileUrl || null,
-                                githubRepoUrl: m.githubRepoUrl || null,
-                            })),
-                        } : null,
-                    },
-                });
-            }
-
             res.json(baseStats);
         } catch (error) {
             console.error('Error fetching stats:', error);
@@ -288,10 +438,14 @@ export function registerStatsRoutes(router: Router, storage: DBStorage) {
     // Department statistics
     router.get("/api/departments/stats", requireRole([UserRole.COORDINATOR, UserRole.ADMIN]), async (req: Request, res: Response) => {
         try {
-            const courseFilter = req.query.course as string | undefined;
-            const stats = await storage.getDepartmentStats(courseFilter);
+            const parsedCourse = getCourseFilter(req.query.course);
+            if (parsedCourse === null) {
+                return res.status(400).json({ message: "Course must be either BCA or MCA" });
+            }
+            const stats = await storage.getDepartmentStats(parsedCourse);
             res.json(stats);
         } catch (error) {
+            console.error("Error fetching department statistics:", error);
             res.status(500).json({ message: "Failed to fetch department statistics" });
         }
     });
@@ -304,7 +458,11 @@ export function registerStatsRoutes(router: Router, storage: DBStorage) {
 
         try {
             const currentUser = req.user as any;
-            const requestedCourse = req.query.course as string | undefined;
+            const parsedCourse = getCourseFilter(req.query.course);
+            if (currentUser.role !== UserRole.STUDENT && parsedCourse === null) {
+                return res.status(400).json({ message: "Course must be either BCA or MCA" });
+            }
+            const requestedCourse = parsedCourse ?? undefined;
             let activities;
 
             if (currentUser.role === UserRole.SUPERVISOR) {
@@ -315,8 +473,11 @@ export function registerStatsRoutes(router: Router, storage: DBStorage) {
                     supervisedStudentIds: supervisedIds,
                 });
             } else if (currentUser.role === UserRole.STUDENT) {
-                const studentCourse = currentUser.course || requestedCourse;
-                activities = await storage.getRecentActivities(studentCourse, 10, {
+                const rawStudentCourse = typeof currentUser.course === "string" ? currentUser.course.trim().toUpperCase() : "";
+                if (rawStudentCourse !== "BCA" && rawStudentCourse !== "MCA") {
+                    return res.json([]);
+                }
+                activities = await storage.getRecentActivities(rawStudentCourse, 10, {
                     userId: currentUser.id,
                     role: currentUser.role,
                 });
