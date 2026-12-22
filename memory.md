@@ -2,7 +2,7 @@
 
 > **Token-Saving AI Context Snapshot** — Read this file FIRST instead of scanning the whole repository.
 > **Linked Version File:** [VERSION.md](./VERSION.md) | **File Directory Index:** [file.purpose.md](./file.purpose.md) | **Security Audit Backlog:** [Fixes_required.md](./Fixes_required.md)
-> **Current Version:** `v2.4.4` | **Last Synced:** `2026-12-21`
+> **Current Version:** `v2.4.5` | **Last Synced:** `2026-12-22`
 
 ---
 
@@ -66,7 +66,7 @@ Every change that updates [VERSION.md](./VERSION.md) **MUST** also update this f
 
 - **Student:** Course-isolated (`BCA`/`MCA`). Views approved topics in own course, selects 1 topic (irreversible `AlertDialog` for BCA; MCA proposes topics to assigned supervisor first), views team GitHub roster & own assessments, cannot leave or edit team rosters. First login prompts `ForcePasswordResetModal` (if flagged) and `GitHubProfileModal` (if missing).
 - **Supervisor:** Dedicated `/projects` ("My Topics & Teams" sorted Picked → Approved/Available → Pending), `/topics`, `/supervisor-evaluations`. Endorses/rejects MCA suggestions, grades mentored projects (`isSupervisorForProject()`). GitHub visibility scoped strictly via `getSupervisedStudentIds()`.
-- **Coordinator:** Approves/rejects topics, creates direct approved topics for faculty, manages teams (`/team-management`), supervisors (`/supervisor-management`), allocations (`/manage-project`), enrollment conflicts, and supervisor conflicts (dual-action Option 1 clone w/ new PUGID vs Option 2 migrate). Cannot modify/reset `ADMIN` or `COORDINATOR` accounts (`FORBIDDEN_TARGET_STAFF`).
+- **Coordinator:** Approves/rejects topics, creates direct approved topics for faculty, manages teams (`/team-management`), supervisors (`/supervisor-management`), allocations (`/manage-project`), read-only GitHub overview (`/git-repositories` for students & faculty), enrollment conflicts, and supervisor conflicts (dual-action Option 1 clone w/ new PUGID vs Option 2 migrate). Cannot modify/reset `ADMIN` or `COORDINATOR` accounts (`FORBIDDEN_TARGET_STAFF`).
 - **Admin:** Full access incl. `/system-management` (A-Z `.zip` backup/export, 8-sheet `.xlsx` university report, password-confirmed streaming topological restore w/ pre-restore snapshot, password-confirmed destructive reset).
 
 ---
@@ -133,7 +133,8 @@ Every change that updates [VERSION.md](./VERSION.md) **MUST** also update this f
 
 | Version | Date | Summary | Reference |
 |---|---|---|---|
-| `v2.4.4` | 2026-12-21 | Medium & Low security hardening patch: CSP/CORP, `1mb` global JSON limit, error handler, session rotation/`revokeUserSessions`, `isDeleted` & `forcePasswordReset` guards, uniform `INVALID_CREDENTIALS`, strict Zod (`8..128` pw, `0..100` score, `https://` GitHub), course/GitHub isolation, `stats` 10s cache, Excel neutralization, `0o600` backups, `generateSqlDump` mapping, `execFile` CLI scripts, PII removal, `ChartStyle` sanitization. | [VERSION.md#version-244-current](./VERSION.md#version-244-current) |
+| `v2.4.5` | 2026-12-22 | Added read-only **Git Repositories** console (`/git-repositories`) & sidebar link under **Management** for Admins & Coordinators showing linked GitHub info for students and faculty, KPI coverage cards, team/topic joins, search/status/course filters, and safe CSV export. Zero DB/server changes. | [VERSION.md#version-245-current](./VERSION.md#version-245-current) |
+| `v2.4.4` | 2026-12-21 | Medium & Low security hardening patch: CSP/CORP, `1mb` global JSON limit, error handler, session rotation/`revokeUserSessions`, `isDeleted` & `forcePasswordReset` guards, uniform `INVALID_CREDENTIALS`, strict Zod (`8..128` pw, `0..100` score, `https://` GitHub), course/GitHub isolation, `stats` 10s cache, Excel neutralization, `0o600` backups, `generateSqlDump` mapping, `execFile` CLI scripts, PII removal, `ChartStyle` sanitization. | [VERSION.md#version-244](./VERSION.md#version-244) |
 | `v2.4.3` | 2026-12-21 | Critical & High security patch: `npm audit` `56`→`22` (`0` critical), `vite@6.4.6`, `express@4.22.3`, `ws@8.23.4`, `multer@2.5.0`, `drizzle-orm@0.45.4`, `start-network.sh` production mode, untracked `winenv`/`AccDet.txt`, removed plaintext fallback in `auth.ts`, `track-progress.tsx` migrated to `exceljs` w/ formula neutralization. | [VERSION.md#version-243](./VERSION.md#version-243) |
 | `v2.4.2` | 2026-12-19 | Material You (MD3) full UI overhaul (`#6750A4`, Roboto, dark mode), pill `Input` & `<SearchBar />`, System Management 2×2 grid, Settings redesign, app-wide alignment. | [VERSION.md#version-242](./VERSION.md#version-242) |
 | `v2.4.1` | 2026-12-19 | Security hardening patch: registration gate, cookie flags, `TRUST_PROXY`, `authLimiter`, `sanitizeUser`, supervisor IDOR scope, invite transactions, Coordinator escalation guard, password-confirmed imports w/ ZIP/Excel bounds, WebSocket Origin/status checks, PostgreSQL TLS. | [VERSION.md#version-241](./VERSION.md#version-241) |

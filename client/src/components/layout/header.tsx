@@ -50,6 +50,9 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
       case "/supervisor-management":
         setTitle("Supervisor Management");
         break;
+      case "/git-repositories":
+        setTitle("Git Repositories");
+        break;
       case "/settings":
         setTitle("Settings");
         break;

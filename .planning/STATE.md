@@ -13,15 +13,15 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-21)
+See: .planning/PROJECT.md (updated 2026-12-22)
 
 **Core value:** Streamline and govern the academic project lifecycle with strict course isolation (BCA vs MCA), balanced faculty mentorship workload limits, and transparent real-time status reflection across all departmental stakeholders.
-**Current focus:** Milestone v2.4.4 Complete (Medium & Low Security Hardening Patch)
+**Current focus:** Milestone v2.4.5 Complete (Read-Only Git Repositories Console)
 
 ## Current Position
 
-Milestone: v2.4.4 (Active Release)
-Last activity: 2026-12-21 — Completed v2.4.4 security hardening swarm (CSP/CORP, `1mb` global JSON limit, global error handler, session rotation/`revokeUserSessions`, `isDeleted` & `forcePasswordReset` guards, uniform `INVALID_CREDENTIALS`, strict Zod schemas, course/GitHub isolation, `stats` 10s cache, Excel neutralization, `0o600` backups, `generateSqlDump` mapping, `execFile` CLI scripts, PII removal, `ChartStyle` sanitization)
+Milestone: v2.4.5 (Active Release)
+Last activity: 2026-12-22 — Added read-only Git Repositories console (`/git-repositories`) & Management sidebar link for Admins & Coordinators showing linked GitHub profiles/repos for students and faculty with KPIs, search, filters, and safe CSV export (zero DB/server changes)
 
 ## Performance Metrics
 

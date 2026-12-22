@@ -5,7 +5,8 @@
 > **Mandatory Sync Rule:** Whenever a new version or changelog entry is added to `VERSION.md`, update [memory.md](./memory.md) (header version, date, affected sections, and Version Sync Log) and [file.purpose.md](./file.purpose.md) (if any files were added/renamed/removed) in the **same commit**.
 
 ## 📋 Table of Contents
-- [Version 2.4.4 (Current)](#version-244-current)
+- [Version 2.4.5 (Current)](#version-245-current)
+- [Version 2.4.4](#version-244)
 - [Version 2.4.3](#version-243)
 - [Version 2.4.2](#version-242)
 - [Version 2.4.1](#version-241)
@@ -46,7 +47,20 @@
 
 ---
 
-## Version 2.4.4 (Current)
+## Version 2.4.5 (Current)
+### Read-Only Git Repositories Console for Admins & Coordinators (2026-12-22)
+1. **New Management Page: Git Repositories (`/git-repositories`)** —
+   - Added `client/src/pages/git-repositories.tsx` restricted to `ADMIN` and `COORDINATOR` roles via `ProtectedRoute` in `client/src/App.tsx`.
+   - Added **Git Repositories** (`GitBranch` icon) navigation option under the **Management** section in `client/src/components/layout/sidebar.tsx` and header title mapping in `client/src/components/layout/header.tsx`.
+   - Displays linked GitHub info (`@username`, profile URL, repository URL, GitHub email, link status, and last updated date) for both **students** and **faculty** (`supervisor`, `coordinator`, and `admin`).
+   - Includes **All**, **Students**, **Faculty**, and **Admins** tabs, KPI coverage summary cards (Students Linked, Faculty Linked, Repositories Added, Not Yet Linked), client-side joins against `/api/student-groups` (student team ID & topic code/title; faculty mentored teams & submitted topic counts), multi-word tokenized search (`@/lib/search-index`), link status filter, global course filter integration (`BCA`/`MCA`/`All Courses`), safe HTTPS link validation (`getSafeGithubUrl`), one-click URL copy buttons, refresh action, and formula-injection-safe client-side CSV export.
+2. **Strict Read-Only / Zero Database Impact** —
+   - **No database schema changes, migrations, server route edits, or write/update/delete operations.** The page strictly consumes existing read-only `GET /api/users` and `GET /api/student-groups` endpoints.
+   - Both students and faculty continue linking or updating their own GitHub profiles through **Account Setting → GitHub Profile** (`PATCH /api/user/github-profile`).
+
+---
+
+## Version 2.4.4
 ### Medium & Low Security Hardening Patch (2026-12-21)
 1. **Auth, Security Headers, Session Hardening & Error Handling** —
    - Enabled production-safe Helmet CSP (`upgradeInsecureRequests` gated on `ENABLE_HSTS === "true"`, dev-only `'unsafe-inline' 'unsafe-eval'`) and `crossOriginResourcePolicy: { policy: "same-origin" }` in `server/index.ts`.

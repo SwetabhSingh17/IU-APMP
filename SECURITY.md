@@ -7,7 +7,7 @@ This document outlines the security policies, supported versions, protective mea
 ## 📋 Table of Contents
 
 - [Supported Versions](#supported-versions)
-- [Security Posture (v2.4.4)](#security-posture-v244)
+- [Security Posture (v2.4.5)](#security-posture-v245)
   - [Authentication & Cryptography](#authentication--cryptography)
   - [Access Control & Authorization](#access-control--authorization)
   - [Network & Infrastructure Security](#network--infrastructure-security)
@@ -23,14 +23,14 @@ Currently, the following versions of this project are actively supported with se
 
 | Version | Supported | Notes |
 |:---|:---:|:---|
-| **v2.x** | ✅ | Actively supported (Current release: v2.4.4) |
+| **v2.x** | ✅ | Actively supported (Current release: v2.4.5) |
 | **v1.9.x** | ✅ | Critical security maintenance |
 | **v1.8.x** | ✅ | Legacy security maintenance |
 | **< v1.8** | ❌ | Unsupported; please upgrade to v2.x |
 
 ---
 
-## Security Posture (v2.4.4)
+## Security Posture (v2.4.5)
 
 IU-APMP ships with the following protections in place:
 
@@ -52,6 +52,7 @@ IU-APMP ships with the following protections in place:
 - **Team Access Control, Safe Dissolution & Account Retention** — Students and Supervisors are prohibited from modifying or leaving project teams. Only Administrators and Coordinators have authorization to modify team rosters, reassign supervisor mentorship, or dissolve teams. Team dissolution strictly retains member student user accounts intact without data loss, safely unlinking team associations and milestones so students remain active and eligible for future team allotment.
 - **Supervisor Mentorship Conflict Prevention & Isolation** — Strict integrity validation on group-to-topic and group-to-supervisor relationships detects and alerts when a team's supervisor is changed without updating project ownership. Dual-action resolution enforces either isolated topic cloning (`PUGID26xxx`) or clean topic ownership migration, maintaining database referential integrity and preventing unauthorized cross-supervisor data access.
 - **Role-Scoped Telemetry, Activity Feeds & Student GitHub Visibility** — `GET /api/stats`, `GET /api/activities`, and student GitHub visibility checks (`DBStorage.getSupervisedStudentIds()`) isolate faculty supervisors strictly to their mentored groups/topics and restrict student activity streams so students never observe other students' evaluation scores.
+- **Read-Only Git Repositories Governance (`/git-repositories`, v2.4.5)** — Restricted to `ADMIN` and `COORDINATOR` roles via `ProtectedRoute`; consumes only existing read-only `GET /api/users` and `GET /api/student-groups` endpoints with zero database write surface, enforces `https:`-only GitHub links via `getSafeGithubUrl()`, and applies CSV formula-injection neutralization (`[=+\-@\t\r]`) on client-side exports.
 
 ### Network & Infrastructure Security
 - **Rate Limiting, Proxy Trust & Cookie Security** — `express-rate-limit` (`authLimiter`) protects `/api/login`, `/api/register`, and legacy `/auth/login` (30 failed attempts / 15 min window with `skipSuccessfulRequests`); `app.set("trust proxy", 1)` is enabled only when `TRUST_PROXY=1`; session cookies explicitly set `httpOnly: true`, `sameSite: "lax"`, and `secure: process.env.COOKIE_SECURE === "true"`.
@@ -66,7 +67,7 @@ IU-APMP ships with the following protections in place:
 
 ---
 
-## Known Open Security Findings (Audit 2026-12-21, v2.4.4)
+## Known Open Security Findings (Audit 2026-12-21, v2.4.5)
 
 The **v2.4.3** patch (cleared all 5 critical advisories, untracked `winenv`/`AccDet.txt`, hardened `start-network.sh`, removed plaintext password fallback, migrated client Excel exports to `exceljs`) and **v2.4.4** (Medium & Low security hardening pass) resolved all code-level Critical, Medium, and Low items tracked in [Fixes_required.md](./Fixes_required.md) (CSP/CORP, `1mb` global JSON limit, global error handler, session regeneration/revocation, `isDeleted`/`forcePasswordReset` checks, uniform `INVALID_CREDENTIALS` login responses, strict Zod schemas & `min(8).max(128)` passwords, `0..100` assessment scores, `https://` GitHub URL checks, course & GitHub PII isolation, supervisor delete/direct-topic checks, server Excel formula neutralization, `0o600`/`0o700` backup permissions, `generateSqlDump` escaping/column mapping, `execFile` CLI backup/restore scripts, hardcoded PII removal, opt-in seed credential file, restricted Vite `allowedHosts`, and `ChartStyle` CSS sanitization).
 

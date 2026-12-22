@@ -168,6 +168,11 @@ APMS is a comprehensive web-based project management system for educational inst
     - Locked `GET /api/students` (and student `canViewGithub`), `GET /api/stats` (+ 10s non-PII `baseStats` cache), and `GET /api/activities` strictly to `req.user.course`; hardened `topics.ts`, `groups.ts`, `projects.ts`, `users.ts`, `admin.ts`, and `shared/schema.ts` (`score` `0..100`, `https://` GitHub URLs, deduplicated group members, course isolation, supervisor delete/direct-topic checks, clamped pagination, sanitized errors & admin reset responses).
     - Added server Excel formula neutralization across `generateExcelReport()` and `ws1`–`ws8`, `0o700`/`0o600` backup permissions, `generateSqlDump()` escaping & `getTableColumns()` snake_case mapping, `execFile` CLI backup/restore scripts with path/symlink containment, PII removal from `update_student_mobiles_from_excel.ts`, opt-in `WRITE_SEED_CREDENTIALS_FILE=true` in `seed_test_data.ts`, `https:`-only `getSafeGithubUrl()`, and `ChartStyle` CSS sanitization.
 
+34. **Read-Only Git Repositories Console (v2.4.5)**:
+    - Added `client/src/pages/git-repositories.tsx` (protected route `/git-repositories` in `client/src/App.tsx`, **Management** sidebar link in `client/src/components/layout/sidebar.tsx`, and header title mapping in `client/src/components/layout/header.tsx`) restricted to `UserRole.ADMIN` and `UserRole.COORDINATOR`.
+    - Displays linked GitHub info (`@username`, profile URL, repository URL, GitHub email, link status, last updated) across **All**, **Students**, **Faculty** (supervisors & coordinators), and **Admins** tabs with KPI coverage cards, client-side team/topic & faculty assignment joins, multi-word search (`@/lib/search-index`), link status & course filters, safe HTTPS link checks (`getSafeGithubUrl()`), clipboard copy, refresh, and formula-safe client-side CSV export.
+    - Strictly read-only: zero database schema changes, migrations, server edits, or write queries — consumes only existing `GET /api/users` and `GET /api/student-groups` endpoints.
+
 ---
 
 ## 2. Technology Stack

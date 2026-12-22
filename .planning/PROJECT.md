@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Integral University Academic Project Management Portal (IU-APMP v2.4.4) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
+Integral University Academic Project Management Portal (IU-APMP v2.4.5) is a specialized web platform for students, faculty supervisors, project coordinators, and administrators in the Department of Computer Application. It centralizes and automates the entire academic final-year project lifecycle including team formation, supervisor allotment, project topic approval, student topic selection, milestone tracking, and supervisor evaluations.
 
 ## Core Value
 
@@ -42,6 +42,7 @@ Streamline and govern the academic project lifecycle with strict course isolatio
 - ✓ **MATERIAL-YOU-UI**: Full Material You (MD3) design system overhaul (`#6750A4` light/dark palettes, Roboto typography, pill inputs & `<SearchBar />`, System Management 2×2 grid, Settings redesign, app-wide alignment) — validated (v2.4.2)
 - ✓ **SECURITY-PATCH-243**: Cleared all 5 critical `npm audit` findings (`56`→`22` / `0` critical), upgraded `vite@6.4.6`/`express@4.22.3`/`ws@8.23.4`/`multer@2.5.0`/`drizzle-orm@0.45.4`, hardened `start-network.sh` to production mode, untracked `winenv`/`AccDet.txt`, removed plaintext password fallback, and migrated client `xlsx` export to `exceljs` — validated (v2.4.3)
 - ✓ **SECURITY-PATCH-244**: Medium & Low hardening swarm — Helmet CSP + `CORP: same-origin`, `1mb` global JSON limit (`25mb` on `POST /api/admin/import`), global error handler, session rotation & `revokeUserSessions()`, `isDeleted`/`forcePasswordReset` checks, uniform `INVALID_CREDENTIALS`, strict Zod schemas (`8..128` pw, `0..100` score, `https://` GitHub), course & GitHub PII isolation, `stats` 10s cache, server Excel formula neutralization, `0o600`/`0o700` backup perms, `generateSqlDump` mapping, `execFile` CLI scripts, PII removal, and `ChartStyle` CSS sanitization — validated (v2.4.4)
+- ✓ **GIT-REPOS-VIEW**: Read-only Git Repositories console (`/git-repositories`) and Management sidebar link for Admins & Coordinators displaying linked GitHub info for students and faculty (`All`, `Students`, `Faculty`, `Admins` tabs), KPI coverage cards, team/topic joins, multi-word search, status/course filters, `https:` link checks, and formula-safe CSV export with zero database changes — validated (v2.4.5)
 
 ### Future Goals (Next Milestones)
 
@@ -95,4 +96,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-21 for v2.4.4 security hardening & documentation sync (see `memory.md` and `file.purpose.md`)*
+*Last updated: 2026-12-22 for v2.4.5 Git Repositories console & documentation sync (see `memory.md` and `file.purpose.md`)*

@@ -61,7 +61,7 @@ IntegralProjectHub/
 **`client/src/pages/`:**
 - Purpose: Houses all route-level page components loaded by Wouter.
 - Contains: Single page views for Dashboard, Projects, Topics, Management consoles, and Settings.
-- Key files: `dashboard.tsx`, `projects.tsx`, `student-topics.tsx`, `manage-project.tsx`, `team-management.tsx`, `supervisor-management.tsx`, `user-management.tsx`.
+- Key files: `dashboard.tsx`, `projects.tsx`, `student-topics.tsx`, `manage-project.tsx`, `team-management.tsx`, `supervisor-management.tsx`, `git-repositories.tsx`, `user-management.tsx`.
 
 **`client/src/components/`:**
 - Purpose: Reusable UI widgets and composite domain components.

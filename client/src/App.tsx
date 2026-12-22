@@ -32,6 +32,7 @@ const SystemManagement = lazy(() => import("@/pages/system-management"));
 const ManageProject = lazy(() => import("@/pages/manage-project"));
 const TeamManagement = lazy(() => import("@/pages/team-management"));
 const SupervisorManagement = lazy(() => import("@/pages/supervisor-management"));
+const GitRepositories = lazy(() => import("@/pages/git-repositories"));
 const CreatorInfoPage = lazy(() => import("@/pages/creator-info"));
 
 function PageLoader() {
@@ -102,6 +103,11 @@ function Router() {
         <ProtectedRoute
           path="/supervisor-management"
           component={SupervisorManagement}
+          allowedRoles={[UserRole.ADMIN, UserRole.COORDINATOR]}
+        />
+        <ProtectedRoute
+          path="/git-repositories"
+          component={GitRepositories}
           allowedRoles={[UserRole.ADMIN, UserRole.COORDINATOR]}
         />
         <ProtectedRoute path="/settings" component={Settings} />

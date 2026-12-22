@@ -16,7 +16,8 @@ import {
   Database,
   FolderCog,
   Users2,
-  GraduationCap
+  GraduationCap,
+  GitBranch
 } from "lucide-react";
 
 export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose?: () => void }) {
@@ -178,6 +179,11 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose?
             <Link href="/supervisor-management" onClick={isMobile ? onClose : undefined} className={linkClass("/supervisor-management")}>
               <GraduationCap className="w-4 h-4 shrink-0" />
               <span>Supervisor Management</span>
+            </Link>
+
+            <Link href="/git-repositories" onClick={isMobile ? onClose : undefined} className={linkClass("/git-repositories")}>
+              <GitBranch className="w-4 h-4 shrink-0" />
+              <span>Git Repositories</span>
             </Link>
 
             {user?.role === UserRole.ADMIN && (

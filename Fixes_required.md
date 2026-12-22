@@ -25,6 +25,7 @@ This document outlines suggested architectural, security, and maintenance improv
   - [8. Extended Administrative Capabilities](#8-extended-administrative-capabilities)
   - [9. Frontend Polish](#9-frontend-polish)
 - [✅ Resolved Issues & Release Changelog](#resolved-issues--release-changelog)
+  - [v2.4.5 - Read-Only Git Repositories Console (Completed)](#v245---read-only-git-repositories-console-completed)
   - [v2.4.4 - Medium & Low Security Hardening Patch (Completed)](#v244---medium--low-security-hardening-patch-completed)
   - [v2.4.3 - Critical & High Security Patch (Completed)](#v243---critical--high-security-patch-completed)
   - [v2.4.2 - Material You UI Overhaul (Completed)](#v242---material-you-ui-overhaul-completed)
@@ -177,6 +178,12 @@ This document outlines suggested architectural, security, and maintenance improv
 ---
 
 ## ✅ Resolved Issues & Release Changelog
+
+### v2.4.5 - Read-Only Git Repositories Console (Completed)
+
+- [x] **Git Repositories Management Page for Admins & Coordinators (`/git-repositories`)** — **COMPLETED**
+  - **Affected Files:** `client/src/pages/git-repositories.tsx`, `client/src/App.tsx`, `client/src/components/layout/sidebar.tsx`, `client/src/components/layout/header.tsx`
+  - **Resolution:** Added a strictly read-only **Git Repositories** page and **Management** sidebar link (`GitBranch` icon) for `ADMIN` and `COORDINATOR` roles displaying linked GitHub profiles, repositories, emails, link status, and last updated dates for both **students** and **faculty** (`All`, `Students`, `Faculty`, `Admins` tabs). Includes KPI coverage cards, client-side team/topic & faculty assignment joins, multi-word search, status & global course filters, `https:`-only link validation (`getSafeGithubUrl`), clipboard copy, and formula-injection-safe client-side CSV export. Zero database schema, migration, or server route changes.
 
 ### v2.4.4 - Medium & Low Security Hardening Patch (Completed)
 

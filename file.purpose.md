@@ -1,7 +1,7 @@
 # Project File Purpose Index (`file.purpose.md`)
 
-> Complete index of every tracked file in **IU-APMP** (`v2.4.4`).
-> **Total Files Indexed:** `218` | **Last Synced:** `2026-12-21`
+> Complete index of every tracked file in **IU-APMP** (`v2.4.5`).
+> **Total Files Indexed:** `219` | **Last Synced:** `2026-12-22`
 > **Format:** `Folder Name > File Name > What it does`
 > **Linked Docs:** [memory.md](./memory.md) | [VERSION.md](./VERSION.md) | [Fixes_required.md](./Fixes_required.md)
 
@@ -27,7 +27,7 @@
 - `(root)` > `file.purpose.md` > Complete file-by-file directory index (Folder > File > Purpose) covering every repository file.
 - `(root)` > `memory.md` > Token-saving high-density AI project memory snapshot linked to VERSION.md.
 - `(root)` > `package-lock.json` > Locked npm dependency tree for reproducible installs.
-- `(root)` > `package.json` > Project metadata, version (2.4.4), npm scripts, and dependency declarations.
+- `(root)` > `package.json` > Project metadata, version (2.4.5), npm scripts, and dependency declarations.
 - `(root)` > `postcss.config.js` > PostCSS configuration enabling Tailwind CSS and Autoprefixer.
 - `(root)` > `start-network.sh` > macOS/Linux LAN launcher (builds and serves in NODE_ENV=production since v2.4.3).
 - `(root)` > `start_server.bat` > Windows server bootstrap script checking DB and launching IU-APMP.
@@ -241,6 +241,7 @@
 - `client/src/pages` > `auth-page.tsx` > Login/registration page with department logo, registration-closed overlay, pill inputs, and password toggle.
 - `client/src/pages` > `creator-info.tsx` > Standalone custom dark-mode animated developer/creator bio page (/about).
 - `client/src/pages` > `dashboard.tsx` > Role-tailored live-polling (30s) dashboard for Admin, Coordinator, Supervisor, and Student with MD3 hero and conflict banners.
+- `client/src/pages` > `git-repositories.tsx` > Admin/Coordinator read-only Git Repositories console displaying linked GitHub profiles/repos for students and faculty with KPIs, search, filters, and safe CSV export.
 - `client/src/pages` > `manage-project.tsx` > Admin/Coordinator project allocation hub (Pending/Assigned tabs, supervisor reassignment, topic picker, team deletion).
 - `client/src/pages` > `not-found.tsx` > Material You 404 fallback page with link back to Dashboard.
 - `client/src/pages` > `notifications.tsx` > Full-page notification inbox with pill search, read/unread filter, mark-all-read, and clear actions.

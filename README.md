@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.4.4-blue.svg" alt="Version 2.4.4" />
+  <img src="https://img.shields.io/badge/version-2.4.5-blue.svg" alt="Version 2.4.5" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/React_18-61DAFB?logo=react&logoColor=black" alt="React" />
   <img src="https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white" alt="Vite" />
@@ -55,6 +55,7 @@
 - **Decoupled & Optional Supervisor Allotment** — Reflecting institutional workflows where faculty supervisors are assigned upon project topic selection, supervisor assignment during team creation is fully optional. If unselected, teams are provisioned cleanly without a supervisor and seamlessly assigned once a project topic is chosen.
 - **Manage Project (Pending & Assigned Tabs + Supervisor Search)** — Admins & Coordinators can view all project teams segmented into "Pending" (unallotted) and "Assigned" tabs with live count badges under the reorganized "Management" section. Includes a unified modal featuring real-time faculty directory search across 60+ supervisors by name, prefix, department, designation, and email.
 - **Departmental Student GitHub Profile System** — First-login GitHub profile prompt (shown only when missing) and dedicated Settings editor (`PATCH /api/user/github-profile`) capturing student GitHub handle, profile URL, repository URL, and GitHub email. Clickable `<GitHubBadge />` links surface student profiles publicly across Admin, Coordinator, Supervisor (strictly scoped to assigned mentees), and Student team portals, with live departmental GitHub compliance tracking on the Admin Dashboard.
+- **Read-Only Git Repositories Console (`/git-repositories`, v2.4.5)** — Dedicated Management page for Admins and Coordinators displaying linked GitHub profiles, repositories, emails, link status, and update timestamps for **both students and faculty** (`All`, `Students`, `Faculty`, and `Admins` tabs). Includes KPI coverage cards, team/topic & faculty assignment joins, multi-word search, status & course filters, safe HTTPS link validation, one-click URL copy, and formula-safe client-side CSV export — strictly read-only with zero database changes.
 - **Role-Tailored Live Dashboards & Scoped Activity Feeds** — Dedicated live-polling (`30s`) dashboards for **Admin** (cohort distribution, faculty utilization, GitHub compliance), **Coordinator** (approval queue, allotted teams, evaluation coverage, cohort health), **Supervisor** (mentored students progress & grading table, MCA endorsement alerts, picked-first topics snapshot, mentee-scoped activity), and **Student** (milestone progress, evaluation score & feedback, team GitHub roster, privacy-scoped activity), backed by role-aware `/api/stats` and `/api/activities` endpoints.
 - **Dedicated Supervisor Portal ("My Topics & Teams")** — Supervisors enjoy an exclusive dashboard displaying their proposed topics ordered with **Picked** topics first, **Approved / Available** in the middle, and **Pending** at the bottom, alongside PUGID codes, status badges, and full team roster details with student GitHub links.
 - **Student Topic Confirmation Dialog** — Non-reversible confirmation alert dialog ensuring students review topic details, confirm team allotment, and prevent accidental selections.
@@ -140,7 +141,7 @@ graph TD
 APMS/
 ├── client/                 # Frontend SPA
 │   ├── src/
-│   │   ├── pages/          # 17 route pages (auth, dashboard, projects, team-management, supervisor-management, etc.)
+│   │   ├── pages/          # 19 route pages (auth, dashboard, projects, team-management, supervisor-management, git-repositories, etc.)
 │   │   ├── components/     # UI components (shadcn/ui + custom)
 │   │   │   ├── ui/         # 48 shadcn/ui primitives
 │   │   │   ├── layout/     # MainLayout, Sidebar, Header
